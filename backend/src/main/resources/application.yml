@@ -1,0 +1,86 @@
+server:
+  # Datenschutz: Das Backend lauscht ausschließlich auf localhost.
+  address: 127.0.0.1
+  port: 8765
+  shutdown: graceful
+
+spring:
+  application:
+    name: officecompanion-backend
+  main:
+    banner-mode: off
+  threads:
+    virtual:
+      enabled: true
+  # Benutzer-Konfiguration (JSON ist gültiges YAML). Liegt im Datenordner, siehe OC_HOME.
+  config:
+    import: optional:file:${OC_HOME:../runtime}/config.json[.yaml]
+  lifecycle:
+    timeout-per-shutdown-phase: 10s
+
+officecompanion:
+  # Datenordner: Werkzeuge, Modelle, Konfiguration, später die Datenbank.
+  home: ${OC_HOME:../runtime}
+
+  websocket:
+    path: /ws
+    allowed-origins:
+      - http://localhost:5173     # Vite-Dev-Server (npm run dev)
+      - app://officecompanion     # gebaute Electron-App
+    max-text-message-bytes: 65536
+    max-binary-message-bytes: 8388608
+
+  llm:
+    provider: ollama              # ollama | openai (llama.cpp, LM Studio, …)
+    base-url: http://127.0.0.1:11434
+    model: qwen3.6:35b-a3b
+    api-key: ""
+    context-size: 8192
+    keep-alive: "-1"              # Ollama: Modell dauerhaft im VRAM halten (niedrige Latenz)
+    temperature: 0.7
+    max-tokens: 400
+    disable-thinking: true
+    request-timeout: 120s
+    extra-body: {}
+
+  stt:
+    base-url: http://127.0.0.1:8178
+    manage-process: true
+    model-file: ggml-large-v3-turbo.bin
+    language: de
+    threads: 4
+    start-timeout: 120s
+
+  tts:
+    engine: piper                 # piper | kokoro
+    piper:
+      base-url: http://127.0.0.1:5002
+      manage-process: true
+      voice: de_DE-thorsten-high
+      length-scale: 1.0
+      start-timeout: 120s
+    kokoro:
+      base-url: http://127.0.0.1:8880
+      model: kokoro
+      voice: af_heart
+      speed: 1.0
+
+  conversation:
+    max-history-turns: 10
+    idle-timeout: 60s
+
+  assistant:
+    name: Companion
+    system-prompt: >-
+      Du bist {name}, ein freundlicher KI-Assistent, der als Terminal in einem Büro steht.
+      Du sprichst mit Menschen per Sprache: Deine Antworten werden vorgelesen.
+      Antworte deshalb auf Deutsch, kurz und natürlich gesprochen, meist in ein bis drei Sätzen.
+      Verwende keine Aufzählungen, keine Markdown-Formatierung, keine Emojis und keine Links.
+      Schreibe Zahlen, Uhrzeiten und Abkürzungen so, wie man sie ausspricht.
+      Wenn du etwas nicht weißt, sag es ehrlich.
+      Aktuelles Datum und Uhrzeit: {datetime}.
+
+logging:
+  level:
+    root: INFO
+    de.officecompanion: INFO

@@ -1,0 +1,29 @@
+# Build
+backend/target/
+frontend/node_modules/
+frontend/out/
+frontend/dist/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Lokale Daten – niemals committen (Datenbank, Modelle, Konfiguration mit PIN)
+data/
+models/
+*.db
+*.sqlite
+*.onnx
+*.gguf
+config.local.yml
+.env*
+
+# Logs
+*.log
+
+# Laufzeitdaten (Werkzeuge, Modelle, config.json) und Build-Ergebnisse
+runtime/
+deployment/build/
+deployment/dist/
+frontend/src/renderer/public/vad/

@@ -1,0 +1,419 @@
+﻿:root {
+  --bg: #101418;
+  --panel: #1a2027;
+  --panel-2: #222a33;
+  --text: #e6ebf0;
+  --muted: #8a96a3;
+  --accent: #4ea1ff;
+  --ok: #3ccf91;
+  --warn: #f5b942;
+  --danger: #ff5c5c;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid #2b333d;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.topbar-right {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.indicator .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.indicator.camera-on {
+  background: rgba(255, 92, 92, 0.18);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+.indicator.camera-on .dot, .indicator.mic-on .dot {
+  animation: pulse 1.4s infinite;
+}
+
+.indicator.off {
+  background: var(--panel-2);
+  color: var(--muted);
+  border: 1px solid #2b333d;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.connection {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.connection.open {
+  color: var(--ok);
+}
+
+.connection.closed {
+  color: var(--danger);
+}
+
+.layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 16px;
+  padding: 16px;
+  min-height: 0;
+}
+
+.left,
+.right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.camera-view {
+  flex: 1;
+  border-radius: 12px;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  aspect-ratio: 16 / 9;
+  max-height: 70vh;
+}
+
+.card {
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.card h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.muted {
+  color: var(--muted);
+  margin: 0;
+}
+
+.status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-left: 4px solid var(--muted);
+}
+
+.status-label {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.status.activity-listening {
+  border-left-color: var(--ok);
+}
+
+.status.activity-thinking {
+  border-left-color: var(--warn);
+}
+
+.status.activity-speaking {
+  border-left-color: var(--accent);
+}
+
+.chat {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.bubble {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.bubble.user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: #06121f;
+}
+
+.bubble.assistant {
+  align-self: flex-start;
+  background: var(--panel-2);
+}
+
+.bubble.system {
+  align-self: center;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.input-row input {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #2b333d;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.input-row button {
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: none;
+  background: var(--accent);
+  color: #06121f;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.input-row button:disabled,
+.input-row input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.indicator.mic-on {
+  background: rgba(60, 207, 145, 0.15);
+  color: var(--ok);
+  border: 1px solid var(--ok);
+}
+
+.services .service {
+  display: grid;
+  grid-template-columns: 14px 130px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 14px;
+}
+
+.services .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.services .ready .dot {
+  background: var(--ok);
+}
+
+.services .starting .dot {
+  background: var(--warn);
+  animation: pulse 1.4s infinite;
+}
+
+.services .error .dot {
+  background: var(--danger);
+}
+
+.service-detail {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.services .error .service-detail {
+  color: var(--danger);
+  white-space: normal;
+}
+
+.status-sub {
+  display: block;
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.status-actions {
+  display: flex;
+  gap: 8px;
+}
+
+button.secondary {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #2b333d;
+  background: var(--panel-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+button.secondary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.link {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: 13px;
+}
+
+.warning {
+  border-left: 4px solid var(--danger);
+  color: var(--danger);
+}
+
+.bubble.superseded {
+  opacity: 0.5;
+}
+
+.footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.metrics {
+  font-variant-numeric: tabular-nums;
+}
+
+.boot {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.boot-card {
+  width: min(900px, 90vw);
+  background: var(--panel);
+  border-radius: 16px;
+  padding: 32px;
+  text-align: center;
+}
+
+.boot-card h1 {
+  margin: 0 0 8px;
+}
+
+.boot-card h2 {
+  margin: 0 0 8px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.boot-card h2.error {
+  color: var(--danger);
+}
+
+.boot-log {
+  text-align: left;
+  background: #0b0e11;
+  border-radius: 8px;
+  padding: 12px;
+  max-height: 40vh;
+  overflow: auto;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
+.boot-card button {
+  margin-top: 12px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: none;
+  background: var(--accent);
+  color: #06121f;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.spinner {
+  width: 28px;
+  height: 28px;
+  margin: 16px auto;
+  border: 3px solid var(--panel-2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

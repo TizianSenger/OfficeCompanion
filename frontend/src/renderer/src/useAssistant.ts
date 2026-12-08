@@ -1,0 +1,228 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AudioPlayer } from './audio/AudioPlayer'
+import { VoiceInput } from './audio/VoiceInput'
+import { BackendClient, type ConnectionState } from './ws/BackendClient'
+import {
+  BinaryFrameType,
+  type Activity,
+  type DialogState,
+  type ServerMessage,
+  type ServiceStatus
+} from './ws/protocol'
+
+const BACKEND_URL = import.meta.env['VITE_BACKEND_WS_URL'] ?? 'ws://127.0.0.1:8765/ws'
+const BARGE_IN_KEY = 'officecompanion.bargeIn'
+
+export interface ChatEntry {
+  id: string
+  role: 'user' | 'assistant' | 'system'
+  turnId?: number
+  text: string
+  /** Runde wurde abgebrochen, bevor geantwortet wurde – nächster Text ersetzt diesen Eintrag. */
+  superseded?: boolean
+}
+
+export interface TurnMetrics {
+  sttMs?: number
+  llmFirstTokenMs?: number
+  firstAudioMs?: number
+  totalMs?: number
+}
+
+export type MicState = 'off' | 'starting' | 'on' | 'error'
+
+let entryCounter = 0
+const nextId = () => `e${++entryCounter}`
+
+export function useAssistant() {
+  const client = useMemo(() => new BackendClient(BACKEND_URL), [])
+  const player = useMemo(() => new AudioPlayer(), [])
+  const voice = useRef<VoiceInput | null>(null)
+
+  const [connection, setConnection] = useState<ConnectionState>('connecting')
+  const [dialogState, setDialogState] = useState<DialogState>('IDLE')
+  const [activity, setActivity] = useState<Activity>('IDLE')
+  const [userSpeaking, setUserSpeaking] = useState(false)
+  const [services, setServices] = useState<ServiceStatus[]>([])
+  const [chat, setChat] = useState<ChatEntry[]>([])
+  const [metrics, setMetrics] = useState<TurnMetrics | null>(null)
+  const [micState, setMicState] = useState<MicState>('off')
+  const [micError, setMicError] = useState<string | null>(null)
+  const [micMuted, setMicMuted] = useState(false)
+  const [bargeIn, setBargeInState] = useState(() => localStorage.getItem(BARGE_IN_KEY) === 'true')
+  const [playing, setPlaying] = useState(false)
+
+  const bargeInRef = useRef(bargeIn)
+  bargeInRef.current = bargeIn
+  const mutedRef = useRef(micMuted)
+  mutedRef.current = micMuted
+
+  // ---- Backend-Nachrichten -------------------------------------------------------------
+  useEffect(() => {
+    const offState = client.onState(setConnection)
+    const offAudio = client.onAudio((turnId, wav) => player.enqueue(turnId, wav))
+    const offMsg = client.onMessage((msg: ServerMessage) => {
+      switch (msg.type) {
+        case 'status':
+          setDialogState(msg.dialogState)
+          setActivity(msg.activity)
+          break
+        case 'services':
+          setServices(msg.services)
+          break
+        case 'transcript':
+          setUserSpeaking(false)
+          setChat((c) => {
+            const last = c[c.length - 1]
+            const entry: ChatEntry = { id: nextId(), role: 'user', turnId: msg.turnId, text: msg.text }
+            return last?.role === 'user' && last.superseded ? [...c.slice(0, -1), entry] : [...c, entry]
+          })
+          break
+        case 'assistant_text':
+          setChat((c) => {
+            const idx = c.findIndex((e) => e.role === 'assistant' && e.turnId === msg.turnId)
+            if (idx < 0) {
+              return [...c, { id: nextId(), role: 'assistant', turnId: msg.turnId, text: msg.text }]
+            }
+            const updated = { ...c[idx], text: msg.done ? msg.text : c[idx].text + msg.text }
+            return [...c.slice(0, idx), updated, ...c.slice(idx + 1)]
+          })
+          break
+        case 'tts_end':
+          player.markEnd(msg.turnId)
+          break
+        case 'stop_audio':
+          player.stop(msg.turnId)
+          setChat((c) => {
+            const answered = c.some((e) => e.role === 'assistant' && e.turnId === msg.turnId)
+            if (answered) return c
+            return c.map((e) => (e.role === 'user' && e.turnId === msg.turnId ? { ...e, superseded: true } : e))
+          })
+          break
+        case 'metrics':
+          setMetrics(msg)
+          break
+        case 'error':
+          setChat((c) => [...c, { id: nextId(), role: 'system', text: msg.message }])
+          break
+      }
+    })
+    client.start()
+    return () => {
+      offState()
+      offAudio()
+      offMsg()
+      client.stop()
+    }
+  }, [client, player])
+
+  // ---- Wiedergabe: fertig melden, Mikrofon während der Ausgabe ggf. pausieren ---------
+  useEffect(() => {
+    player.onDrained = (turnId) => client.send({ type: 'playback_done', turnId })
+    player.onPlayingChange = (isPlaying) => {
+      setPlaying(isPlaying)
+      if (bargeInRef.current || mutedRef.current) return
+      // Ohne Unterbrechen: nicht zuhören, solange der Assistent spricht (kein Echo).
+      if (isPlaying) void voice.current?.pause()
+      else void voice.current?.resume()
+    }
+  }, [client, player])
+
+  // ---- Mikrofon + VAD --------------------------------------------------------------------
+  const micGeneration = useRef(0)
+  const startMic = useCallback(async () => {
+    if (voice.current) return
+    const generation = ++micGeneration.current
+    setMicState('starting')
+    setMicError(null)
+    const input = new VoiceInput()
+    try {
+      await input.start({
+        onSpeechStart: () => {
+          setUserSpeaking(true)
+          if (player.playing) player.stop()
+          client.send({ type: 'speech_start' })
+        },
+        onUtterance: (pcm) => {
+          setUserSpeaking(false)
+          client.sendBinary(BinaryFrameType.UTTERANCE_AUDIO, pcm)
+        },
+        onMisfire: () => setUserSpeaking(false)
+      })
+      if (generation !== micGeneration.current) {
+        await input.destroy() // inzwischen abgemeldet (z. B. React StrictMode)
+        return
+      }
+      voice.current = input
+      setMicState('on')
+    } catch (e) {
+      console.error(e)
+      setMicState('error')
+      setMicError(e instanceof Error ? e.message : String(e))
+    }
+  }, [client, player])
+
+  useEffect(() => {
+    void startMic()
+    return () => {
+      micGeneration.current++
+      void voice.current?.destroy()
+      voice.current = null
+    }
+  }, [startMic])
+
+  const toggleMute = useCallback(() => {
+    setMicMuted((m) => {
+      const muted = !m
+      if (muted) void voice.current?.pause()
+      else void voice.current?.resume()
+      return muted
+    })
+  }, [])
+
+  const setBargeIn = useCallback((value: boolean) => {
+    localStorage.setItem(BARGE_IN_KEY, String(value))
+    setBargeInState(value)
+  }, [])
+
+  const sendText = useCallback(
+    (text: string) => {
+      client.send({ type: 'user_text', text })
+    },
+    [client]
+  )
+
+  const cancel = useCallback(() => {
+    player.stop()
+    client.send({ type: 'cancel' })
+  }, [client, player])
+
+  const reset = useCallback(() => {
+    player.stop()
+    client.send({ type: 'reset_conversation' })
+    setChat([])
+    setMetrics(null)
+  }, [client, player])
+
+  const shownActivity: Activity = userSpeaking ? 'LISTENING' : activity
+
+  return {
+    connection,
+    dialogState,
+    activity: shownActivity,
+    services,
+    chat,
+    metrics,
+    micState,
+    micError,
+    micMuted,
+    bargeIn,
+    playing,
+    sendText,
+    cancel,
+    reset,
+    toggleMute,
+    setBargeIn,
+    retryMic: startMic
+  }
+}

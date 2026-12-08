@@ -1,0 +1,157 @@
+﻿# Gemeinsame Hilfsfunktionen für setup.ps1, start.ps1 und deployment\build.ps1.
+# Einbinden mit:  . (Join-Path $PSScriptRoot 'lib.ps1')
+#
+# Jeder Download wird gegen eine SHA-256-Prüfsumme geprüft (GitHub-Release-"digest",
+# Hugging-Face-LFS-Hash oder die SHASUMS-Datei des Herstellers).
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest ist mit Fortschrittsbalken sehr langsam
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$script:UserAgent = 'OfficeCompanion-Setup'
+
+function Write-Step([string]$text) {
+    Write-Host ''
+    Write-Host "==> $text" -ForegroundColor Cyan
+}
+
+function Write-Ok([string]$text) { Write-Host "    OK  $text" -ForegroundColor Green }
+function Write-Info([string]$text) { Write-Host "        $text" }
+function Write-Warn2([string]$text) { Write-Host "    !   $text" -ForegroundColor Yellow }
+
+# SHA-256 mit .NET (Get-FileHash fehlt, wenn Windows PowerShell aus PowerShell 7 gestartet wird).
+function Get-Sha256([string]$path) {
+    $stream = [IO.File]::OpenRead($path)
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        return ([BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '').ToLowerInvariant()
+    } finally {
+        $stream.Dispose()
+    }
+}
+
+function Format-Size([long]$bytes) {
+    if ($bytes -ge 1GB) { return '{0:N1} GB' -f ($bytes / 1GB) }
+    return '{0:N0} MB' -f ($bytes / 1MB)
+}
+
+# Lädt $Url nach $File und prüft die Prüfsumme. Ein abgebrochener Download wird fortgesetzt,
+# eine schon vollständige Datei wiederverwendet.
+function Save-CheckedDownload {
+    param(
+        [Parameter(Mandatory)][string]$Url,
+        [Parameter(Mandatory)][string]$File,
+        [string]$Sha256,
+        [string]$What = (Split-Path $File -Leaf),
+        [long]$Size = 0
+    )
+    $expected = if ($Sha256) { $Sha256.ToLowerInvariant() -replace '^sha256:', '' } else { $null }
+    if ((Test-Path $File) -and $expected -and (Get-Sha256 $File) -eq $expected) {
+        Write-Ok "$What ist schon heruntergeladen"
+        return
+    }
+    New-Item -ItemType Directory -Force (Split-Path $File) | Out-Null
+    $part = "$File.part"
+    $sizeText = if ($Size -gt 0) { " ($(Format-Size $Size))" } else { '' }
+    Write-Info "Lade $What$sizeText ..."
+    Write-Info $Url
+    $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
+    if (Test-Path $curl) {
+        # curl kann fortsetzen (-C -) und zeigt einen Fortschrittsbalken.
+        & $curl -L --fail --retry 3 --retry-delay 2 -C - --progress-bar -A $script:UserAgent -o $part $Url
+        if ($LASTEXITCODE -ne 0) {
+            throw "Download fehlgeschlagen (curl Exit-Code $LASTEXITCODE): $Url"
+        }
+    } else {
+        Invoke-WebRequest -Uri $Url -OutFile $part -UseBasicParsing -UserAgent $script:UserAgent
+    }
+    if ($expected) {
+        $actual = Get-Sha256 $part
+        if ($actual -ne $expected) {
+            Remove-Item $part -Force
+            throw "Prüfsumme stimmt nicht für $What (erwartet $expected, erhalten $actual) - Download beschädigt oder verändert."
+        }
+        Write-Ok "$What heruntergeladen, Prüfsumme stimmt"
+    } else {
+        Write-Ok "$What heruntergeladen"
+    }
+    Move-Item $part $File -Force
+}
+
+function Invoke-Json([string]$Url) {
+    return Invoke-RestMethod -Uri $Url -UseBasicParsing -UserAgent $script:UserAgent -Headers @{ Accept = 'application/json' }
+}
+
+# Neuestes Release-Asset eines GitHub-Repos, dessen Name auf $Pattern passt (sucht auch ältere Releases,
+# weil manche Projekte nicht an jedes Release Binärdateien hängen).
+function Get-GitHubAsset([string]$Repo, [string]$Pattern, [switch]$AllowPrerelease) {
+    $releases = Invoke-Json "https://api.github.com/repos/$Repo/releases?per_page=20"
+    foreach ($release in $releases) {
+        if ($release.draft -or ($release.prerelease -and -not $AllowPrerelease)) { continue }
+        $asset = $release.assets | Where-Object { $_.name -match $Pattern } | Select-Object -First 1
+        if ($asset) {
+            return [pscustomobject]@{
+                Tag = $release.tag_name; Name = $asset.name; Url = $asset.browser_download_url
+                Sha256 = $asset.digest; Size = [long]$asset.size
+            }
+        }
+    }
+    throw "Kein Release-Asset '$Pattern' in github.com/$Repo gefunden."
+}
+
+# Datei aus einem Hugging-Face-Repo mit ihrer LFS-Prüfsumme.
+function Get-HfFile([string]$Repo, [string]$Path) {
+    $dir = Split-Path $Path -Parent
+    $dir = if ($dir) { '/' + ($dir -replace '\\', '/') } else { '' }
+    $entries = Invoke-Json "https://huggingface.co/api/models/$Repo/tree/main$dir"
+    $entry = $entries | Where-Object { $_.path -eq ($Path -replace '\\', '/') } | Select-Object -First 1
+    if (-not $entry) { throw "Datei $Path nicht im Hugging-Face-Repo $Repo gefunden." }
+    $sha = if ($entry.lfs) { $entry.lfs.oid } else { $null }
+    $size = if ($entry.lfs) { [long]$entry.lfs.size } else { [long]$entry.size }
+    return [pscustomobject]@{
+        Url = "https://huggingface.co/$Repo/resolve/main/$($Path -replace '\\', '/')"
+        Sha256 = $sha; Size = $size
+    }
+}
+
+function Expand-ZipTo([string]$Zip, [string]$Destination) {
+    if (Test-Path $Destination) { Remove-Item $Destination -Recurse -Force }
+    New-Item -ItemType Directory -Force $Destination | Out-Null
+    $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (Test-Path $tar) {
+        & $tar -xf $Zip -C $Destination
+        if ($LASTEXITCODE -ne 0) { throw "Entpacken von $Zip fehlgeschlagen." }
+    } else {
+        Expand-Archive -Path $Zip -DestinationPath $Destination -Force
+    }
+}
+
+function Test-NvidiaGpu {
+    try {
+        return [bool](Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'NVIDIA' })
+    } catch {
+        return $false
+    }
+}
+
+function Test-HttpOk([string]$Url) {
+    try {
+        $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 3
+        return $r.StatusCode -eq 200
+    } catch {
+        return $false
+    }
+}
+
+# Liest einen Wert aus der Konfiguration (Pfad wie 'llm.model'), sonst aus den Standardwerten.
+function Get-Setting($Config, $Defaults, [string]$Path) {
+    foreach ($source in @($Config, $Defaults)) {
+        $node = $source.officecompanion
+        foreach ($part in $Path.Split('.')) {
+            if ($null -eq $node) { break }
+            $node = $node.$part
+        }
+        if ($null -ne $node -and "$node" -ne '') { return $node }
+    }
+    return $null
+}

@@ -1,0 +1,22 @@
+export {}
+
+declare global {
+  interface BootStatus {
+    phase: 'setup' | 'backend' | 'ready' | 'error'
+    message: string
+    log: string[]
+  }
+
+  interface Window {
+    /** Nur in Electron vorhanden (nicht im reinen Browser). */
+    officeCompanion?: {
+      platform: string
+      versions: { electron: string; chrome: string }
+      boot: {
+        get: () => Promise<BootStatus>
+        retry: () => Promise<void>
+        onStatus: (listener: (status: BootStatus) => void) => () => void
+      }
+    }
+  }
+}

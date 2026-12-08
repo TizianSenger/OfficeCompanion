@@ -1,0 +1,49 @@
+/**
+ * WebSocket-Protokoll zwischen Frontend und Backend.
+ * Muss synchron gehalten werden mit
+ * backend/src/main/java/de/officecompanion/ws/protocol/*.java
+ */
+
+export type DialogState = 'IDLE' | 'GREETING' | 'CONVERSATION' | 'ENROLLMENT' | 'FORGET'
+export type Activity = 'IDLE' | 'LISTENING' | 'THINKING' | 'SPEAKING'
+
+export interface ServiceStatus {
+  name: 'llm' | 'stt' | 'tts'
+  state: 'STARTING' | 'READY' | 'ERROR'
+  detail: string
+}
+
+export type ClientMessage =
+  | { type: 'hello'; clientVersion: string }
+  | { type: 'ping'; ts: number }
+  | { type: 'user_text'; text: string }
+  | { type: 'speech_start' }
+  | { type: 'playback_done'; turnId: number }
+  | { type: 'cancel' }
+  | { type: 'reset_conversation' }
+
+export type ServerMessage =
+  | { type: 'welcome'; sessionId: string; serverVersion: string }
+  | { type: 'pong'; ts: number }
+  | { type: 'status'; dialogState: DialogState; activity: Activity }
+  | { type: 'services'; services: ServiceStatus[] }
+  | { type: 'transcript'; turnId: number; text: string }
+  | { type: 'assistant_text'; turnId: number; text: string; done: boolean }
+  | { type: 'tts_end'; turnId: number }
+  | { type: 'stop_audio'; turnId: number }
+  | {
+      type: 'metrics'
+      turnId: number
+      sttMs?: number
+      llmFirstTokenMs?: number
+      firstAudioMs?: number
+      totalMs?: number
+    }
+  | { type: 'error'; message: string }
+
+/** Erstes Byte jeder Binärnachricht. */
+export const BinaryFrameType = {
+  VIDEO_FRAME: 0x01,
+  UTTERANCE_AUDIO: 0x02,
+  TTS_AUDIO: 0x03
+} as const
