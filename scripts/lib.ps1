@@ -64,6 +64,21 @@ function Initialize-Proxy {
     }
 }
 
+# ONNX Runtime (Gesichtserkennung) braucht die Visual-C++-Laufzeit ab 14.40. Ältere JDKs (z. B. Temurin
+# 21.0.3) bringen in ihrem bin-Ordner eine ältere msvcp140.dll mit; die wird zuerst geladen und das Backend
+# stürzt beim Start der Gesichtserkennung ab (EXCEPTION_ACCESS_VIOLATION in msvcp140.dll).
+function Get-JdkVcRuntimeVersion([string]$JavaExe) {
+    $dll = Join-Path (Split-Path $JavaExe) 'msvcp140.dll'
+    if (-not (Test-Path $dll)) { $dll = Join-Path $env:SystemRoot 'System32\msvcp140.dll' }
+    if (-not (Test-Path $dll)) { return $null }
+    try { return [version](((Get-Item $dll).VersionInfo.FileVersion -split '\s')[0]) } catch { return $null }
+}
+
+function Test-JdkVcRuntime([string]$JavaExe) {
+    $v = Get-JdkVcRuntimeVersion $JavaExe
+    return ($null -ne $v) -and ($v -ge [version]'14.40')
+}
+
 # SHA-256 mit .NET (Get-FileHash fehlt, wenn Windows PowerShell aus PowerShell 7 gestartet wird).
 function Get-Sha256([string]$path) {
     $stream = [IO.File]::OpenRead($path)

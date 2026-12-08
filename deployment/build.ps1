@@ -88,6 +88,10 @@ $settings = cmd /c 'java -XshowSettings:properties -version 2>&1'
 $javaHome = ($settings | Where-Object { $_ -match '^\s*java\.home\s*=' } | Select-Object -First 1) -replace '^\s*java\.home\s*=\s*', ''
 $jlink = Join-Path $javaHome 'bin\jlink.exe'
 if (-not (Test-Path $jlink)) { throw "jlink fehlt in $javaHome - ein vollständiges JDK 21 wird gebraucht." }
+# Die Laufzeit übernimmt msvcp140.dll aus diesem JDK – ist sie zu alt, stürzt die Gesichtserkennung ab.
+if (-not (Test-JdkVcRuntime (Join-Path $javaHome 'bin\java.exe'))) {
+    throw "The JDK in $javaHome ships an outdated C++ runtime (msvcp140.dll $(Get-JdkVcRuntimeVersion (Join-Path $javaHome 'bin\java.exe'))); ONNX Runtime needs 14.40+. Use a current JDK 21, e.g. Microsoft OpenJDK 21 (runtime\tools\jdk after start.bat)."
+}
 $jreTemp = Join-Path $buildDir 'jre'
 & $jlink --add-modules $modules --strip-debug --no-header-files --no-man-pages --compress=zip-6 --output $jreTemp
 if ($LASTEXITCODE -ne 0) { throw 'jlink fehlgeschlagen.' }

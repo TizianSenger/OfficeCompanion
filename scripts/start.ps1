@@ -31,7 +31,13 @@ foreach ($candidate in @(
         $(if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' }),
         $((Get-Command java -ErrorAction SilentlyContinue).Source),
         (Join-Path $portableJdk 'bin\java.exe'))) {
-    if ($candidate -and (Test-Path $candidate) -and (Get-JavaMajor $candidate) -ge 21) { $javaExe = $candidate; break }
+    if ($candidate -and (Test-Path $candidate) -and (Get-JavaMajor $candidate) -ge 21) {
+        if (-not (Test-JdkVcRuntime $candidate)) {
+            Write-Warn2 "Skipping $(Split-Path (Split-Path $candidate)): its C++ runtime (msvcp140.dll $(Get-JdkVcRuntimeVersion $candidate)) is too old for face recognition (needs 14.40+)."
+            continue
+        }
+        $javaExe = $candidate; break
+    }
 }
 if (-not $javaExe) {
     $zip = Join-Path $tools 'jdk21.zip'
