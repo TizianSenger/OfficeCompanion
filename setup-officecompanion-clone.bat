@@ -2,7 +2,8 @@
 setlocal
 
 rem Legt OfficeCompanion unter C:\dev\git\OfficeCompanion aus und uebernimmt
-rem den aktuellen Projektstand aus Git (Branch + Commit).
+rem den aktuellen Projektstand aus Git (neuester Stand des Branches).
+rem Aufruf: setup-officecompanion-clone.bat [Zielordner] [Proxy] [Commit (optional)]
 
 set "TARGET=%~1"
 if "%TARGET%"=="" set "TARGET=C:\dev\git\OfficeCompanion"
@@ -12,7 +13,9 @@ if "%PROXY%"=="" set "PROXY=http://prx-p-l-man-01.bosys.otn.m.dasa.de:3128"
 
 set "REPO_URL=https://github.com/TizianSenger/OfficeCompanion.git"
 set "BRANCH=feature/grundgeruest-sprachkette"
-set "COMMIT=8796900f446219800f1efb8700060f9dfc3b536"
+rem Standard: neuester Stand des Branches. Optional ein bestimmter Commit als 3. Parameter.
+set "COMMIT=%~3"
+if "%COMMIT%"=="" set "COMMIT=origin/%BRANCH%"
 
 where git >nul 2>&1
 if errorlevel 1 (
@@ -83,7 +86,7 @@ git -C "%TARGET%" config --local http.proxy "%PROXY%"
 git -C "%TARGET%" config --local http.proxyAuthMethod negotiate
 git -C "%TARGET%" config --local http.emptyAuth true
 
-rem Weicht absichtlich auf den exakten Commit aus und stellt zugleich den Branchnamen wieder her.
+rem Setzt den lokalen Branch auf den gewuenschten Stand (Standard: neuester Stand von origin).
 echo Wechsle zu Branch %BRANCH% und Commit %COMMIT%...
 git -C "%TARGET%" checkout -B "%BRANCH%" "%COMMIT%"
 if errorlevel 1 (
