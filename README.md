@@ -75,18 +75,22 @@ git -c http.proxy="http://prx-p-l-man-01.bosys.otn.m.dasa.de:3128" -c http.proxy
 Bei „SSL certificate problem“ (Proxy bricht TLS auf): `git config --global http.sslBackend schannel`
 (Git nutzt dann den Windows-Zertifikatsspeicher mit den Firmenzertifikaten).
 
-**start.bat / Einrichtung:** nichts einzustellen. Downloads (whisper.cpp, Modelle, JDK, Node) nehmen den
-Proxy aus den Windows-Einstellungen bzw. aus `HTTPS_PROXY` und melden sich mit dem Windows-Konto an:
+**start.bat / Einrichtung:** Downloads (whisper.cpp, Modelle, JDK, Node) nehmen den Proxy aus den
+Windows-Einstellungen bzw. aus `HTTPS_PROXY` und melden sich mit dem Windows-Konto an:
 
 ```bat
 set HTTPS_PROXY=http://prx-p-l-man-01.bosys.otn.m.dasa.de:3128
 start.bat
 ```
 
-Einschränkung: `npm install`, Maven (`mvnw`) und `uv` (Python-Pakete für Piper) können sich nicht mit
-dem Windows-Konto am Proxy anmelden. Verlangt der Proxy das, am Arbeitsrechner am einfachsten den
-**Installer** verwenden – er bringt alles mit (Java, App, whisper.cpp, Piper, Modelle) und braucht
-beim ersten Start kein Internet.
+`npm install` verwendet die in npm konfigurierte Registry (z. B. das interne Nexus). Der separate
+Electron-Binärdownload verwendet den Windows-authentifizierten Proxy, wenn einer in den
+Windows-Einstellungen erkannt wird. Für den Backend-Build verwendet `start.bat` ein installiertes
+Maven, falls vorhanden (und damit dessen `~/.m2/settings.xml`); andernfalls wird der Maven Wrapper
+gestartet. `uv` (Python-Pakete für Piper) kann sich nicht mit einem Proxy anmelden, der ausschließlich
+Windows-Authentifizierung verlangt. In dem Fall am Arbeitsrechner am einfachsten den **Installer**
+verwenden – er bringt alles mit (Java, App, whisper.cpp, Piper, Modelle) und braucht beim ersten Start
+kein Internet.
 
 ## Einstellungen (⚙ oben rechts, Admin-PIN)
 

@@ -5,7 +5,7 @@
   "description": "Lokales KI-Büroterminal – Electron-Frontend",
   "main": "./out/main/index.js",
   "scripts": {
-    "postinstall": "node node_modules/electron/install.js && node scripts/copy-vad-assets.mjs",
+    "postinstall": "node scripts/install-electron.mjs && node scripts/copy-vad-assets.mjs",
     "dev": "node scripts/copy-vad-assets.mjs && electron-vite dev",
     "build": "node scripts/copy-vad-assets.mjs && electron-vite build",
     "start": "electron-vite preview",

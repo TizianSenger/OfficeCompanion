@@ -61,8 +61,9 @@ Write-Step '1/6 Backend bauen'
 Push-Location $backendDir
 try {
     $mvnArgs = if ($RunTests) { 'clean package' } else { 'clean package -DskipTests' }
-    cmd /c "`"$backendDir\mvnw.cmd`" -q -B -ntp $mvnArgs 2>&1" | Write-Host
-    if ($LASTEXITCODE -ne 0) { throw 'Backend-Build fehlgeschlagen.' }
+    $mavenArguments = @('-q', '-B', '-ntp') + $mvnArgs.Split(' ')
+    $mavenExitCode = Invoke-Maven -BackendDir $backendDir -Arguments $mavenArguments
+    if ($mavenExitCode -ne 0) { throw 'Backend-Build fehlgeschlagen.' }
 } finally { Pop-Location }
 $jar = Join-Path $backendDir "target\officecompanion-backend-$jarVersion.jar"
 if (-not (Test-Path $jar)) { throw "$jar nicht gefunden." }

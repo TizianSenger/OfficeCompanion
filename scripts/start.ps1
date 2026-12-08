@@ -89,7 +89,8 @@ function Get-NewestWrite([string[]]$paths) {
 
 Write-Step 'Frontend: dependencies'
 $lockStamp = Join-Path $frontendDir 'node_modules\.package-lock.json'
-if (-not (Test-Path $lockStamp) -or (Get-Item (Join-Path $frontendDir 'package.json')).LastWriteTimeUtc -gt (Get-Item $lockStamp).LastWriteTimeUtc) {
+$electron = Join-Path $frontendDir 'node_modules\electron\dist\electron.exe'
+if (-not (Test-Path $lockStamp) -or -not (Test-Path $electron) -or (Get-Item (Join-Path $frontendDir 'package.json')).LastWriteTimeUtc -gt (Get-Item $lockStamp).LastWriteTimeUtc) {
     Push-Location $frontendDir
     try {
         cmd /c 'npm install --no-audit --no-fund 2>&1' | Write-Host
@@ -107,8 +108,8 @@ $srcNewest = Get-NewestWrite @((Join-Path $backendDir 'src\main'), (Join-Path $b
 if (-not (Test-Path $jar) -or $srcNewest -gt (Get-Item $jar).LastWriteTimeUtc) {
     Push-Location $backendDir
     try {
-        cmd /c "`"$backendDir\mvnw.cmd`" -q -B -ntp -DskipTests package 2>&1" | Write-Host
-        if ($LASTEXITCODE -ne 0) { throw 'Backend build failed (mvnw package).' }
+        $mavenExitCode = Invoke-Maven -BackendDir $backendDir -Arguments @('-q', '-B', '-ntp', '-DskipTests', 'package')
+        if ($mavenExitCode -ne 0) { throw 'Backend build failed (Maven package).' }
     } finally { Pop-Location }
     Write-Ok "built: $(Split-Path $jar -Leaf)"
 } else {
@@ -133,7 +134,6 @@ if (-not (Test-Path $outIndex) -or $feNewest -gt (Get-Item $outIndex).LastWriteT
 & (Join-Path $PSScriptRoot 'stop.ps1') -HomeDir $runtime
 $env:OC_RUN_SETUP = if ($SkipSetup) { '0' } else { '1' }
 Write-Step 'Starting OfficeCompanion'
-$electron = Join-Path $frontendDir 'node_modules\electron\dist\electron.exe'
 if (-not (Test-Path $electron)) { throw "Electron is missing ($electron) - run npm install in the frontend folder." }
 $env:OC_HOME = $runtime
 $env:OC_BACKEND_JAR = $jar

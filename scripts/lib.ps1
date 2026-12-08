@@ -23,6 +23,18 @@ function Write-Ok([string]$text) { Write-Host "    OK  $text" -ForegroundColor G
 function Write-Info([string]$text) { Write-Host "        $text" }
 function Write-Warn2([string]$text) { Write-Host "    !   $text" -ForegroundColor Yellow }
 
+function Invoke-Maven {
+    param([string]$BackendDir, [string[]]$Arguments)
+    $maven = Get-Command mvn.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($maven) {
+        Write-Info "Using installed Maven: $($maven.Source)"
+        & $maven.Source @Arguments 2>&1 | Write-Host
+    } else {
+        & (Join-Path $BackendDir 'mvnw.cmd') @Arguments 2>&1 | Write-Host
+    }
+    return $LASTEXITCODE
+}
+
 # Proxy ermitteln: HTTPS_PROXY oder Windows-Einstellungen. Anmeldung mit dem Windows-Konto.
 function Initialize-Proxy {
     $explicit = if ($env:HTTPS_PROXY) { $env:HTTPS_PROXY } elseif ($env:https_proxy) { $env:https_proxy } else { $null }
