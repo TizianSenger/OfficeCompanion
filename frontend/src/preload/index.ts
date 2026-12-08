@@ -7,7 +7,7 @@ export interface BootStatus {
 }
 
 /**
- * Minimale Brücke zum Renderer: Versionsinfo und Startstatus.
+ * Minimale Brücke zum Renderer: Startstatus, Neustart, Kiosk-Modus, Beenden.
  * Der Renderer bekommt keinen Zugriff auf Node.js.
  */
 const api = {
@@ -24,6 +24,12 @@ const api = {
       ipcRenderer.on('boot:status', handler)
       return () => ipcRenderer.removeListener('boot:status', handler)
     }
+  },
+  app: {
+    restart: (): Promise<void> => ipcRenderer.invoke('app:restart'),
+    getKiosk: (): Promise<boolean> => ipcRenderer.invoke('app:getKiosk'),
+    setKiosk: (on: boolean): Promise<boolean> => ipcRenderer.invoke('app:setKiosk', on),
+    quit: (): Promise<void> => ipcRenderer.invoke('app:quit')
   }
 }
 

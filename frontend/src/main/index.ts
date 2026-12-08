@@ -1,12 +1,15 @@
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
 import { app, BrowserWindow, ipcMain, protocol, session } from 'electron'
 import { BackendProcess, isBackendUp } from './backend'
 import { resolvePaths } from './paths'
+import { databaseKey } from './secrets'
 import { runSetup } from './setup'
 
 const DEV_URL = process.env['ELECTRON_RENDERER_URL']
 const APP_ORIGIN = 'app://officecompanion'
+const paths = resolvePaths()
 
 // ---- Boot-Status für die Startanzeige im Fenster --------------------------------------
 type BootPhase = 'setup' | 'backend' | 'ready' | 'error'
@@ -18,6 +21,7 @@ interface BootStatus {
 const boot: BootStatus = { phase: 'backend', message: 'Starte …', log: [] }
 let mainWindow: BrowserWindow | null = null
 let backend: BackendProcess | null = null
+let booting = false
 
 function setBoot(phase: BootPhase, message: string): void {
   boot.phase = phase
@@ -29,6 +33,30 @@ function bootLog(line: string): void {
   boot.log.push(line)
   if (boot.log.length > 200) boot.log.shift()
   mainWindow?.webContents.send('boot:status', boot)
+}
+
+// ---- Kiosk: Vollbild und immer im Vordergrund ------------------------------------------
+// Einstellung in <home>/ui.json; OC_WINDOWED=1 schaltet es für die Entwicklung ab.
+const uiFile = join(paths.home, 'ui.json')
+
+function loadKiosk(): boolean {
+  if (process.env['OC_WINDOWED'] === '1') return false
+  try {
+    return JSON.parse(readFileSync(uiFile, 'utf8')).kiosk !== false
+  } catch {
+    return true
+  }
+}
+
+let kiosk = loadKiosk()
+let allowClose = false
+
+function applyKiosk(): void {
+  if (!mainWindow) return
+  mainWindow.setAlwaysOnTop(kiosk, 'screen-saver')
+  mainWindow.setFullScreen(kiosk)
+  mainWindow.setKiosk(kiosk)
+  mainWindow.setMenuBarVisibility(false)
 }
 
 // ---- Eigenes Protokoll app:// für den gebauten Renderer --------------------------------
@@ -114,8 +142,11 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 700,
     title: 'OfficeCompanion',
-    backgroundColor: '#101418',
+    backgroundColor: '#03040b',
     autoHideMenuBar: true,
+    fullscreen: kiosk,
+    kiosk,
+    alwaysOnTop: kiosk,
     show: false,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -125,7 +156,18 @@ function createWindow(): void {
       webSecurity: true
     }
   })
-  mainWindow.once('ready-to-show', () => mainWindow?.show())
+  mainWindow.once('ready-to-show', () => {
+    applyKiosk()
+    mainWindow?.show()
+  })
+  // Im Kiosk-Modus lässt sich das Fenster nicht einfach schließen (Alt+F4) – nur über Einstellungen → System.
+  mainWindow.on('close', (event) => {
+    if (kiosk && !allowClose) event.preventDefault()
+  })
+  // Falls ein anderes Fenster sich davorschiebt: wieder nach vorn
+  mainWindow.on('blur', () => {
+    if (kiosk) setTimeout(() => mainWindow?.moveTop(), 300)
+  })
   mainWindow.webContents.on('will-navigate', (event, url) => {
     if (!isAppOrigin(url)) event.preventDefault()
   })
@@ -149,8 +191,15 @@ function createWindow(): void {
 
 // ---- Startablauf: Einrichtung → Backend → bereit ----------------------------------------
 async function bootSequence(): Promise<void> {
-  const paths = resolvePaths()
+  if (booting) return
+  booting = true
   try {
+    boot.log = []
+    if (backend) {
+      setBoot('backend', 'Starte neu …')
+      await backend.stop()
+      backend = null
+    }
     if (paths.setupScript) {
       setBoot('setup', 'Einrichtung: prüfe Werkzeuge und Modelle …')
       await runSetup(paths.setupScript, paths.home, bootLog)
@@ -165,11 +214,13 @@ async function bootSequence(): Promise<void> {
       return
     }
     setBoot('backend', 'Starte Backend …')
-    backend = new BackendProcess(paths.java, paths.backendJar, paths.home)
+    backend = new BackendProcess(paths.java, paths.backendJar, paths.home, databaseKey(paths.home))
     await backend.start(bootLog)
     setBoot('ready', 'Bereit')
   } catch (e) {
     setBoot('error', e instanceof Error ? e.message : String(e))
+  } finally {
+    booting = false
   }
 }
 
@@ -177,8 +228,25 @@ ipcMain.handle('boot:get', () => boot)
 ipcMain.handle('boot:retry', () => {
   if (boot.phase === 'error') void bootSequence()
 })
+// Nach geänderten Einstellungen: Einrichtung (lädt z. B. neue Modelle) und Backend neu starten
+ipcMain.handle('app:restart', () => {
+  void bootSequence()
+})
+ipcMain.handle('app:getKiosk', () => kiosk)
+ipcMain.handle('app:setKiosk', async (_e, value: boolean) => {
+  kiosk = Boolean(value)
+  mkdirSync(paths.home, { recursive: true })
+  await writeFile(uiFile, JSON.stringify({ kiosk }, null, 2))
+  applyKiosk()
+  return kiosk
+})
+ipcMain.handle('app:quit', () => {
+  allowClose = true
+  app.quit()
+})
 
 app.whenReady().then(() => {
+  if (!existsSync(paths.home)) mkdirSync(paths.home, { recursive: true })
   registerAppProtocol()
   hardenSession()
   createWindow()
@@ -189,6 +257,7 @@ app.on('window-all-closed', () => app.quit())
 
 let quitting = false
 app.on('before-quit', (event) => {
+  allowClose = true
   if (quitting || !backend) return
   event.preventDefault()
   quitting = true

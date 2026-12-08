@@ -40,6 +40,15 @@ public class PromptBuilder {
 
     /** @param person wer vor dem Terminal steht, oder null wenn unbekannt (Kamera aus) */
     public List<ChatMessage> build(List<ChatMessage> history, String userText, Identity person) {
+        return build(history, userText, person, null, List.of());
+    }
+
+    /**
+     * @param role     Rolle der bekannten Person (oder null)
+     * @param memories die passendsten Erinnerungen zur Person (Vektorsuche)
+     */
+    public List<ChatMessage> build(List<ChatMessage> history, String userText, Identity person, String role,
+                                   List<String> memories) {
         String system = assistant.systemPrompt()
                 .replace("{name}", assistant.name())
                 .replace("{datetime}", ZonedDateTime.now(clock).format(DATE_TIME));
@@ -48,7 +57,17 @@ public class PromptBuilder {
                     + "über Gäste wird nichts gespeichert. Wer möchte, dass du ihn wiedererkennst, kann "
                     + "\"Lern mich kennen\" sagen.";
         } else if (person != null) {
-            system += "\nVor dir steht " + person.name() + ".";
+            String who = person.name() + (role == null || role.isBlank() ? "" : " (" + role + ")");
+            var sb = new StringBuilder("\nVor dir steht ").append(who).append(". Sprich die Person mit Namen an, "
+                    + "wenn es natürlich passt.");
+            if (memories != null && !memories.isEmpty()) {
+                sb.append("\nWas du über ").append(person.name()).append(" weißt (nur nutzen, wenn es zum Gespräch passt):");
+                memories.forEach(m -> sb.append("\n- ").append(m));
+            }
+            sb.append("\nWenn ").append(person.name()).append(" dir etwas Wichtiges über sich erzählt oder dich bittet, "
+                    + "dir etwas zu merken, speichere es mit dem Werkzeug merke_dir (kurz, in der dritten Person). "
+                    + "Wenn du dich an etwas Früheres erinnern sollst, das oben nicht steht, nutze suche_erinnerung.");
+            system += sb;
         }
         var messages = new ArrayList<ChatMessage>(history.size() + 2);
         messages.add(ChatMessage.system(system));

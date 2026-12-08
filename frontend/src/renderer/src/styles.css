@@ -908,3 +908,546 @@ body,
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ---- Overlays (Kennenlernen, Meine Daten, Einstellungen) ---------------------------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 4, 14, 0.72);
+  backdrop-filter: blur(6px);
+  animation: fade-in 0.25s ease-out;
+}
+
+.overlay > .panel {
+  max-height: 88vh;
+  overflow: auto;
+}
+
+.icon-button {
+  width: 34px;
+  height: 34px;
+  font-size: 18px;
+  color: var(--dim);
+  background: rgba(10, 12, 32, 0.6);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, transform 0.4s;
+}
+
+.icon-button:hover {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  transform: rotate(60deg);
+}
+
+.chip-button.accent {
+  color: var(--cyan);
+  border-color: rgba(34, 211, 238, 0.5);
+}
+
+.chip-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.camera-foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bubble.notice {
+  align-self: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ok);
+  padding: 2px 10px;
+  border: 1px dashed rgba(52, 245, 197, 0.4);
+}
+
+.small {
+  font-size: 11px;
+}
+
+/* Kennenlernen */
+.enroll-panel {
+  width: min(680px, 92vw);
+  padding: 22px 26px;
+}
+
+.enroll-steps {
+  display: flex;
+  gap: 8px;
+  padding: 0;
+  margin: 4px 0 18px;
+  list-style: none;
+}
+
+.enroll-steps li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+  border: 1px solid var(--line);
+}
+
+.enroll-steps li span {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid currentColor;
+}
+
+.enroll-steps li.active {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.3);
+}
+
+.enroll-steps li.done {
+  color: var(--ok);
+}
+
+.enroll-notice {
+  font-size: 16px;
+  line-height: 1.6;
+  padding: 14px 16px;
+  border-left: 2px solid var(--violet);
+  background: rgba(168, 85, 247, 0.08);
+}
+
+.enroll-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.enroll-ask,
+.enroll-capture {
+  text-align: center;
+  padding: 10px 0 6px;
+}
+
+.enroll-big {
+  margin: 8px 0;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text);
+  text-shadow: 0 0 14px rgba(96, 165, 250, 0.45);
+}
+
+.enroll-big.ok {
+  color: var(--ok);
+}
+
+.enroll-arrow {
+  font-size: 64px;
+  line-height: 1;
+  color: var(--cyan);
+  text-shadow: 0 0 24px var(--cyan);
+  animation: nudge 1.2s ease-in-out infinite;
+}
+
+@keyframes nudge {
+  50% {
+    transform: scale(1.15);
+    opacity: 0.7;
+  }
+}
+
+.progress {
+  height: 8px;
+  margin: 14px auto 8px;
+  max-width: 420px;
+  border: 1px solid var(--line-strong);
+  background: rgba(4, 6, 20, 0.8);
+}
+
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), var(--violet));
+  box-shadow: 0 0 12px var(--cyan);
+  transition: width 0.3s ease-out;
+}
+
+/* Meine Daten / Gedächtnis */
+.mydata-panel {
+  width: min(760px, 94vw);
+  padding: 20px 24px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 6px 14px;
+  margin: 6px 0 14px;
+  font-size: 14px;
+}
+
+.facts dt {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  padding-top: 2px;
+}
+
+.facts dd {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.section-title {
+  margin: 14px 0 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--blue);
+}
+
+.memory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 40vh;
+  overflow: auto;
+}
+
+.memory-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  font-size: 14px;
+  background: rgba(10, 12, 34, 0.6);
+  border: 1px solid var(--line);
+}
+
+.tag {
+  padding: 2px 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+}
+
+.tag-fakt {
+  color: var(--cyan);
+}
+
+.tag-notiz {
+  color: var(--warn);
+}
+
+.tag-gespraechszusammenfassung {
+  color: var(--violet);
+}
+
+.mydata-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  font-size: 13px;
+}
+
+/* Einstellungen */
+.settings-panel {
+  width: min(1100px, 95vw);
+  height: min(780px, 90vh);
+  padding: 18px 22px;
+}
+
+.pin-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: auto;
+  max-width: 360px;
+  padding: 40px 0;
+  text-align: center;
+}
+
+.pin-title {
+  font-family: var(--mono);
+  font-size: 16px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.pin-input {
+  width: 220px;
+  padding: 10px;
+  font-family: var(--mono);
+  font-size: 22px;
+  letter-spacing: 0.5em;
+  text-align: center;
+}
+
+.settings-body {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 18px;
+  flex: 1;
+  min-height: 0;
+}
+
+.settings-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-tabs button {
+  padding: 10px 12px;
+  text-align: left;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.settings-tabs button:hover {
+  color: var(--text);
+}
+
+.settings-tabs button.active {
+  color: var(--cyan);
+  border-color: rgba(34, 211, 238, 0.4);
+  background: rgba(34, 211, 238, 0.08);
+  box-shadow: inset 2px 0 0 var(--cyan);
+}
+
+.settings-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 6px;
+}
+
+.form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 720px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--blue);
+}
+
+.field-hint {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.field-check {
+  font-size: 13px;
+}
+
+.settings-panel input,
+.settings-panel select,
+.settings-panel textarea,
+.pin-input,
+.add-note input,
+.detail-head input {
+  padding: 8px 10px;
+  font-size: 14px;
+  color: var(--text);
+  background: rgba(4, 6, 20, 0.75);
+  border: 1px solid var(--line);
+  outline: none;
+  font-family: inherit;
+}
+
+.settings-panel textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.settings-panel input:focus,
+.settings-panel select:focus,
+.settings-panel textarea:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.3);
+}
+
+.inline {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.inline input {
+  flex: 1;
+}
+
+.form-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.form-ok {
+  margin: 0;
+  color: var(--ok);
+  font-size: 13px;
+}
+
+.settings-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 12px 0 4px;
+  background: linear-gradient(to top, rgba(14, 16, 44, 0.95), transparent);
+}
+
+.restart-hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--ok);
+}
+
+.system-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.memory-admin {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 18px;
+  min-height: 0;
+}
+
+.person-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.person-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  text-align: left;
+  color: var(--text);
+  background: rgba(10, 12, 34, 0.6);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.person-row.active,
+.person-row:hover {
+  border-color: var(--cyan);
+}
+
+.person-name {
+  font-weight: 600;
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.detail-head h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.add-note {
+  margin-top: 10px;
+}
+
+.danger-zone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 61, 127, 0.3);
+  font-size: 13px;
+}
+
+/* Kein horizontales Scrollen in Dialogen; dunkle, schmale Scrollbalken überall */
+.overlay > .panel {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(140, 160, 255, 0.3);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 160, 255, 0.5);
+}
+
+.align-start {
+  align-self: flex-start;
+}
+
+
+.service-warning {
+  max-width: 760px;
+  text-align: center;
+}
+

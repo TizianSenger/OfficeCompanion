@@ -22,6 +22,9 @@ import java.util.List;
         @JsonSubTypes.Type(value = ServerMessage.Metrics.class, name = "metrics"),
         @JsonSubTypes.Type(value = ServerMessage.Faces.class, name = "faces"),
         @JsonSubTypes.Type(value = ServerMessage.Presence.class, name = "presence"),
+        @JsonSubTypes.Type(value = ServerMessage.Enrollment.class, name = "enrollment"),
+        @JsonSubTypes.Type(value = ServerMessage.MyData.class, name = "my_data"),
+        @JsonSubTypes.Type(value = ServerMessage.Notice.class, name = "notice"),
         @JsonSubTypes.Type(value = ServerMessage.Error.class, name = "error")
 })
 public sealed interface ServerMessage {
@@ -77,6 +80,29 @@ public sealed interface ServerMessage {
 
     /** Steht jemand vor dem Terminal? (Nur der aktuelle Zustand, keine Historie.) */
     record Presence(boolean present, String label, boolean known) implements ServerMessage {
+    }
+
+    /**
+     * Stand des Kennenlernens.
+     *
+     * @param stage       consent, name, confirm_name, role, capture, done, aborted
+     * @param instruction Anweisung während der Aufnahme ("leicht nach links …")
+     * @param notice      Hinweistext (nur in der Phase consent)
+     */
+    record Enrollment(String stage, String instruction, int progress, int total, String notice, String name, String role)
+            implements ServerMessage {
+    }
+
+    /** Alles, was über die anwesende Person gespeichert ist ("Was weißt du über mich?"). */
+    record MyData(long personId, String name, String role, String createdAt, String consentAt, String noticeVersion,
+                  int faceVectors, List<MemoryItem> memories, int conversations) implements ServerMessage {
+    }
+
+    record MemoryItem(long id, String type, String text, String createdAt) {
+    }
+
+    /** Hinweis im Verlauf, z. B. "Gemerkt: …" (Transparenz, was gespeichert wird). */
+    record Notice(String text) implements ServerMessage {
     }
 
     record Error(String message) implements ServerMessage {

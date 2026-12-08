@@ -2,6 +2,7 @@ package de.officecompanion.ws;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import de.officecompanion.api.PersonDataChanged;
 import de.officecompanion.dialog.ClientSink;
 import de.officecompanion.dialog.ConversationSession;
 import de.officecompanion.dialog.ConversationSessionFactory;
@@ -33,7 +34,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 public class TerminalWebSocketHandler extends TextWebSocketHandler {
 
     private static final Logger log = LoggerFactory.getLogger(TerminalWebSocketHandler.class);
-    private static final String SERVER_VERSION = "0.3.0";
+    private static final String SERVER_VERSION = "1.0.0";
     private static final int SEND_TIME_LIMIT_MS = 10_000;
     private static final int SEND_BUFFER_LIMIT_BYTES = 16 * 1024 * 1024;
 
@@ -90,6 +91,7 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
                 conversation.onPersonChanged(identity);
             }
         });
+        conversation.setFaceCapture(vision);
         connections.put(session.getId(), new Connection(socket, conversation, vision));
         log.info("Frontend verbunden (Sitzung {})", session.getId());
     }
@@ -120,6 +122,12 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
             case ClientMessage.PlaybackDone done -> c.conversation().onPlaybackDone(done.turnId());
             case ClientMessage.Cancel ignored -> c.conversation().onCancel();
             case ClientMessage.ResetConversation ignored -> c.conversation().onReset();
+            case ClientMessage.EnrollmentStart ignored -> c.conversation().onEnrollmentStart();
+            case ClientMessage.EnrollmentConsent consent -> c.conversation().onEnrollmentConsent(consent.yes());
+            case ClientMessage.EnrollmentCancel ignored -> c.conversation().onEnrollmentCancel();
+            case ClientMessage.MyDataRequest ignored -> c.conversation().onMyDataRequest();
+            case ClientMessage.DeleteMyMemory delete -> c.conversation().onDeleteMyMemory(delete.id());
+            case ClientMessage.ForgetMe ignored -> c.conversation().onForgetMe();
             case ClientMessage.Camera camera -> {
                 c.vision().onCamera(camera.on());
                 if (!camera.on()) {
@@ -172,6 +180,12 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
     @Override
     public void handleTransportError(WebSocketSession session, Throwable exception) {
         log.warn("Transportfehler in Sitzung {}: {}", session.getId(), exception.getMessage());
+    }
+
+    /** Im Admin-Bereich wurden Personen geändert/gelöscht: Gesichter überall neu abgleichen. */
+    @EventListener
+    public void onPersonDataChanged(PersonDataChanged event) {
+        connections.values().forEach(c -> c.vision().refreshIdentities());
     }
 
     @EventListener

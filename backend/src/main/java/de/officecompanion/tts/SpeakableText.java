@@ -13,8 +13,12 @@ public final class SpeakableText {
     private SpeakableText() {
     }
 
+    /** Kleine Modelle schreiben Werkzeugaufrufe manchmal als Text – nie vorlesen. */
+    private static final Pattern PSEUDO_TOOL_CALL = Pattern.compile("(?i)\\b(merke_dir|suche_erinnerung)\\s*\\(.*?\\)\\s*");
+
     public static String of(String text) {
-        String s = URL.matcher(text).replaceAll("");
+        String s = PSEUDO_TOOL_CALL.matcher(text).replaceAll("");
+        s = URL.matcher(s).replaceAll("");
         s = LIST_MARKER.matcher(s).replaceAll("");
         s = MARKDOWN.matcher(s).replaceAll("");
         s = EMOJI.matcher(s).replaceAll("");

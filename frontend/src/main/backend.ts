@@ -25,7 +25,8 @@ export class BackendProcess {
   constructor(
     private readonly java: string,
     private readonly jar: string,
-    private readonly home: string
+    private readonly home: string,
+    private readonly dbKey: string
   ) {}
 
   async start(onLine: (line: string) => void, timeoutMs = 90_000): Promise<void> {
@@ -40,7 +41,8 @@ export class BackendProcess {
         ...process.env,
         OC_HOME: this.home,
         OC_PARENT_PID: String(process.pid),
-        OC_CONTROL_TOKEN: this.token
+        OC_CONTROL_TOKEN: this.token,
+        OC_DB_KEY: this.dbKey
       },
       windowsHide: true,
       // detached: Sonst steckt libuv das Backend in ein Job Object, das beim Absturz von Electron

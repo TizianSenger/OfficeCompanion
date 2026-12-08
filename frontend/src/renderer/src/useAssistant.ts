@@ -8,7 +8,9 @@ import {
   BinaryFrameType,
   type Activity,
   type DialogState,
+  type EnrollmentMessage,
   type FaceBox,
+  type MyDataMessage,
   type ServerMessage,
   type ServiceStatus
 } from './ws/protocol'
@@ -18,7 +20,7 @@ const BARGE_IN_KEY = 'officecompanion.bargeIn'
 
 export interface ChatEntry {
   id: string
-  role: 'user' | 'assistant' | 'system'
+  role: 'user' | 'assistant' | 'system' | 'notice'
   turnId?: number
   text: string
   /** Runde wurde abgebrochen, bevor geantwortet wurde – nächster Text ersetzt diesen Eintrag. */
@@ -63,6 +65,8 @@ export function useAssistant() {
   const [faces, setFaces] = useState<FaceBox[]>([])
   const [faceMs, setFaceMs] = useState<number | null>(null)
   const [presence, setPresence] = useState<PresenceInfo>({ present: false, label: null, known: false })
+  const [enrollment, setEnrollment] = useState<EnrollmentMessage | null>(null)
+  const [myData, setMyData] = useState<MyDataMessage | null>(null)
   const camera = useCamera(client, connection)
 
   useEffect(() => {
@@ -125,6 +129,19 @@ export function useAssistant() {
           break
         case 'presence':
           setPresence({ present: msg.present, label: msg.label, known: msg.known })
+          if (!msg.known) setMyData(null) // Daten nur zeigen, solange die Person erkannt ist
+          break
+        case 'enrollment':
+          setEnrollment(msg)
+          if (msg.stage === 'done' || msg.stage === 'aborted') {
+            window.setTimeout(() => setEnrollment((e) => (e === msg ? null : e)), 4000)
+          }
+          break
+        case 'my_data':
+          setMyData(msg)
+          break
+        case 'notice':
+          setChat((c) => [...c, { id: nextId(), role: 'notice', text: msg.text }])
           break
         case 'error':
           setChat((c) => [...c, { id: nextId(), role: 'system', text: msg.message }])
@@ -228,6 +245,17 @@ export function useAssistant() {
     setMetrics(null)
   }, [client, player])
 
+  const startEnrollment = useCallback(() => client.send({ type: 'enrollment_start' }), [client])
+  const answerConsent = useCallback((yes: boolean) => client.send({ type: 'enrollment_consent', yes }), [client])
+  const cancelEnrollment = useCallback(() => client.send({ type: 'enrollment_cancel' }), [client])
+  const requestMyData = useCallback(() => client.send({ type: 'my_data_request' }), [client])
+  const closeMyData = useCallback(() => setMyData(null), [])
+  const deleteMyMemory = useCallback((id: number) => client.send({ type: 'delete_my_memory', id }), [client])
+  const forgetMe = useCallback(() => {
+    setMyData(null)
+    client.send({ type: 'forget_me' })
+  }, [client])
+
   const shownActivity: Activity = userSpeaking ? 'LISTENING' : activity
 
   return {
@@ -248,6 +276,15 @@ export function useAssistant() {
     toggleMute,
     setBargeIn,
     faces: camera.state === 'on' ? faces : [],
+    enrollment,
+    myData,
+    startEnrollment,
+    answerConsent,
+    cancelEnrollment,
+    requestMyData,
+    closeMyData,
+    deleteMyMemory,
+    forgetMe,
     faceMs,
     presence,
     camera,

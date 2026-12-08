@@ -1,8 +1,9 @@
 ﻿# Startet OfficeCompanion aus dem Repository (aufgerufen von start.bat):
 #   1. Entwicklungswerkzeuge prüfen: JDK 21, Node.js (fehlen sie, werden sie portabel nach runtime\tools geladen)
 #   2. Abhängigkeiten installieren und bauen, falls sich etwas geändert hat
-#   3. Einrichtung: Werkzeuge und Modelle prüfen/laden (scripts\setup.ps1)
-#   4. Die App starten – sie startet das Backend, das Backend whisper-server und Piper.
+#   3. Die App starten. Sie führt die Einrichtung aus (scripts\setup.ps1: Werkzeuge und Modelle
+#      prüfen/laden, mit Fortschritt im Fenster), startet dann das Backend, das Backend whisper-server
+#      und Piper. Nach Änderungen in den Einstellungen wiederholt die App das.
 param([switch]$SkipSetup)
 . (Join-Path $PSScriptRoot 'lib.ps1')
 
@@ -126,14 +127,9 @@ if (-not (Test-Path $outIndex) -or $feNewest -gt (Get-Item $outIndex).LastWriteT
     Write-Ok 'aktuell'
 }
 
-# ---- 3. Einrichtung (Werkzeuge, Modelle, Ollama) ---------------------------------------------
+# ---- 3. Starten (die App führt die Einrichtung im Fenster aus) ------------------------------------
 & (Join-Path $PSScriptRoot 'stop.ps1') -HomeDir $runtime
-if (-not $SkipSetup) {
-    & (Join-Path $PSScriptRoot 'setup.ps1') -HomeDir $runtime
-    if ($LASTEXITCODE -ne 0) { throw 'Einrichtung fehlgeschlagen.' }
-}
-
-# ---- 4. Starten ---------------------------------------------------------------------------------
+$env:OC_RUN_SETUP = if ($SkipSetup) { '0' } else { '1' }
 Write-Step 'Starte OfficeCompanion'
 $electron = Join-Path $frontendDir 'node_modules\electron\dist\electron.exe'
 if (-not (Test-Path $electron)) { throw "Electron fehlt ($electron) - npm install im Ordner frontend ausführen." }

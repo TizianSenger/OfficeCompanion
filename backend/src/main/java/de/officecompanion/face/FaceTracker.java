@@ -101,7 +101,12 @@ public final class FaceTracker {
             if (now - primary.lastIdentifiedNanos > reidentifyNanos) {
                 for (DetectedFace face : faces) {
                     if (face.box() == primary.box) {
-                        primary.identity = identifier.identify(face);
+                        Identity again = identifier.identify(face);
+                        // Ein durchgehend verfolgtes Gesicht wechselt nicht zum Gast, nur weil es gerade
+                        // schräg in die Kamera schaut – nur eine andere bekannte Person ersetzt die Erkennung.
+                        if (again.known() || !primary.identity.known()) {
+                            primary.identity = again;
+                        }
                         primary.lastIdentifiedNanos = now;
                         break;
                     }

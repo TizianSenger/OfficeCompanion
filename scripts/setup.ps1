@@ -16,6 +16,8 @@ param(
     [switch]$NoBuild
 )
 . (Join-Path $PSScriptRoot 'lib.ps1')
+# Umlaute korrekt ausgeben (auch wenn die App die Ausgabe mitliest)
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $HomeDir) { $HomeDir = Join-Path $root 'runtime' }
@@ -263,8 +265,9 @@ if ($provider -ne 'ollama') {
 
     $installed = @((Invoke-Json "$llmUrl/api/tags").models | ForEach-Object { $_.name })
 
-    # Stellt sicher, dass ein Modell da ist. Beim allerersten Start wird ein schon vorhandenes Modell
-    # derselben Familie übernommen (z. B. qwen3.6:latest statt qwen3.6:35b-a3b), statt neu zu laden.
+    # Prüft nur – es werden NIE Modelle heruntergeladen. Welches Modell verwendet wird, legst du in der App
+    # fest (Einstellungen → Sprachmodell, Auswahl aus den installierten Modellen). Beim allerersten Start
+    # wird ein schon vorhandenes Modell derselben Familie übernommen (z. B. qwen3.6:latest statt qwen3.6:35b-a3b).
     function Confirm-OllamaModel([string]$settingPath, [string]$what) {
         $name = "$(Get-Setting $config $defaults $settingPath)"
         $match = $installed | Where-Object { $_ -eq $name -or $_ -eq "${name}:latest" } | Select-Object -First 1
@@ -278,16 +281,13 @@ if ($provider -ne 'ollama') {
             }
             $config.officecompanion.$section | Add-Member -NotePropertyName $key -NotePropertyValue $sameFamily -Force
             Save-Config
-            Write-Ok "$what ${sameFamily}: schon in Ollama vorhanden, in config.json übernommen"
+            Write-Ok "$what ${sameFamily}: in Ollama vorhanden, in config.json übernommen"
             return
         }
-        Write-Info "Lade $what $name über Ollama (das kann dauern) ..."
-        & $ollama pull $name
-        if ($LASTEXITCODE -ne 0) { throw "ollama pull $name fehlgeschlagen." }
-        Write-Ok "$what $name geladen"
+        Write-Warn2 "$what '$name' ist in Ollama nicht installiert – es wird nichts heruntergeladen."
+        Write-Info "Bitte in der App unter Einstellungen → Sprachmodell ein installiertes Modell wählen."
+        if ($installed) { Write-Info "Installiert: $($installed -join ', ')" } else { Write-Info 'In Ollama ist noch kein Modell installiert.' }
     }
-    if (-not $ollama) { $ollama = 'ollama' }
-    Confirm-OllamaModel 'llm.model' 'Sprachmodell'
     Confirm-OllamaModel 'memory.embedding-model' 'Embedding-Modell'
 }
 

@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { SettingsView } from './admin/SettingsView'
 import { BootScreen, useBootStatus } from './BootScreen'
 import { AiCore, type CoreMode } from './components/AiCore'
 import { CameraPanel } from './components/CameraPanel'
+import { EnrollmentOverlay } from './components/EnrollmentOverlay'
+import { MyDataPanel } from './components/MyDataPanel'
 import { Starfield } from './components/Starfield'
 import { useAssistant } from './useAssistant'
 import type { Activity, DialogState, ServiceStatus } from './ws/protocol'
@@ -57,6 +60,7 @@ function Clock() {
 function Terminal() {
   const a = useAssistant()
   const [input, setInput] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const chatEnd = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -111,6 +115,9 @@ function Terminal() {
             {a.connection === 'open' ? 'Verbunden' : a.connection === 'connecting' ? 'Verbinde …' : 'Offline'}
           </span>
           <Clock />
+          <button className="icon-button" title="Einstellungen" onClick={() => setSettingsOpen(true)}>
+            ⚙
+          </button>
         </div>
       </header>
 
@@ -135,6 +142,18 @@ function Terminal() {
               {a.micMuted ? 'Mikrofon an' : 'Stumm'}
             </button>
           </div>
+          {a.services
+            .filter((s) => s.state === 'ERROR' && (s.name === 'llm' || s.name === 'stt' || s.name === 'tts'))
+            .map((s) => (
+              <div key={s.name} className="warning service-warning">
+                {SERVICE_LABEL[s.name]}: {s.detail}{' '}
+                {s.name === 'llm' && (
+                  <button className="chip-button" onClick={() => setSettingsOpen(true)}>
+                    Modell wählen
+                  </button>
+                )}
+              </div>
+            ))}
           {a.micState === 'error' && (
             <div className="warning">
               Mikrofon nicht verfügbar: {a.micError}{' '}
@@ -155,6 +174,9 @@ function Terminal() {
             faces={a.faces}
             faceMs={a.faceMs}
             presence={a.presence}
+            onEnroll={a.startEnrollment}
+            onMyData={a.requestMyData}
+            enrolling={a.enrollment !== null}
           />
 
           <section className="panel chat-panel">
@@ -188,10 +210,16 @@ function Terminal() {
         </aside>
       </main>
 
+      {a.enrollment && <EnrollmentOverlay enrollment={a.enrollment} onConsent={a.answerConsent} onCancel={a.cancelEnrollment} />}
+      {a.myData && a.presence.known && (
+        <MyDataPanel data={a.myData} onDelete={a.deleteMyMemory} onForget={a.forgetMe} onClose={a.closeMyData} />
+      )}
+      {settingsOpen && <SettingsView onClose={() => setSettingsOpen(false)} />}
+
       <footer className="statusbar">
         <div className="services">
           {a.services.map((s) => (
-            <span key={s.name} className={`service ${s.state.toLowerCase()}`} title={s.detail}>
+            <span key={s.name} className={`service ${s.state.toLowerCase()}`} title={s.detail} onClick={() => s.state === 'ERROR' && setSettingsOpen(true)}>
               <span className="dot" />
               {SERVICE_LABEL[s.name] ?? s.name}
             </span>

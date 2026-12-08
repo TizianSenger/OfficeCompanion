@@ -17,6 +17,12 @@ declare global {
         retry: () => Promise<void>
         onStatus: (listener: (status: BootStatus) => void) => () => void
       }
+      app: {
+        restart: () => Promise<void>
+        getKiosk: () => Promise<boolean>
+        setKiosk: (on: boolean) => Promise<boolean>
+        quit: () => Promise<void>
+      }
     }
   }
 }

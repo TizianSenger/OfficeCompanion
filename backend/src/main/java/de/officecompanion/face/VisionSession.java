@@ -1,6 +1,8 @@
 package de.officecompanion.face;
 
+import de.officecompanion.dialog.FaceCapture;
 import de.officecompanion.ws.protocol.ServerMessage;
+import java.util.function.Consumer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Semaphore;
@@ -17,7 +19,7 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Datenschutz: Bilder werden nach der Auswertung verworfen, nie gespeichert und nie geloggt.
  */
-public final class VisionSession implements AutoCloseable {
+public final class VisionSession implements AutoCloseable, FaceCapture {
 
     public interface Listener {
         void send(ServerMessage message);
@@ -41,6 +43,9 @@ public final class VisionSession implements AutoCloseable {
     private volatile boolean running = true;
     private volatile boolean cameraOn = true;
     private boolean warnedOnce;
+    private volatile Consumer<float[]> captureSink;
+    private volatile boolean refreshRequested;
+    private volatile int lastFaceCount;
 
     public VisionSession(FaceService faces, Listener listener) {
         this.faces = faces;
@@ -63,6 +68,7 @@ public final class VisionSession implements AutoCloseable {
         cameraOn = on;
         if (!on) {
             latest.set(null);
+            lastFaceCount = 0;
             synchronized (this) {
                 tracker.reset();
                 presence.reset();
@@ -104,6 +110,16 @@ public final class VisionSession implements AutoCloseable {
                 detected.add(f);
             }
         }
+        if (refreshRequested) {
+            refreshRequested = false;
+            tracker.reset();
+        }
+        lastFaceCount = detected.size();
+        Consumer<float[]> sink = captureSink;
+        if (sink != null && detected.size() == 1) {
+            // Kennenlernen (nur nach Einwilligung): Vektor an den Ablauf geben
+            sink.accept(faces.embed(image, detected.getFirst()));
+        }
         List<FaceTracker.Track> tracks = tracker.update(detected, now, face -> faces.identify(image, face));
         long ms = (System.nanoTime() - t0) / 1_000_000;
 
@@ -138,6 +154,26 @@ public final class VisionSession implements AutoCloseable {
         }
     }
 
+    @Override
+    public void startCapture(Consumer<float[]> sink) {
+        captureSink = sink;
+    }
+
+    @Override
+    public void stopCapture() {
+        captureSink = null;
+    }
+
+    @Override
+    public void refreshIdentities() {
+        refreshRequested = true;
+    }
+
+    @Override
+    public boolean singleFaceVisible() {
+        return cameraOn && lastFaceCount == 1;
+    }
+
     private static float clamp(float v) {
         return Math.max(0f, Math.min(1f, v));
     }
@@ -145,6 +181,7 @@ public final class VisionSession implements AutoCloseable {
     @Override
     public void close() {
         running = false;
+        captureSink = null;
         worker.interrupt();
         latest.set(null);
     }

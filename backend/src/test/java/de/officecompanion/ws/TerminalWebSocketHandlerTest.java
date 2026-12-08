@@ -21,7 +21,8 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.config.import=optional:file:./does-not-exist.json[.yaml]",
-        "officecompanion.services.autostart=false"})
+        "officecompanion.services.autostart=false",
+        "officecompanion.home=target/test-home"})
 class TerminalWebSocketHandlerTest {
 
     @LocalServerPort

@@ -3,6 +3,8 @@ server:
   address: 127.0.0.1
   port: 8765
   shutdown: graceful
+  error:
+    include-message: always
 
 spring:
   application:
@@ -84,6 +86,11 @@ officecompanion:
     guest-greeting: Hallo! Schön, dass du da bist. Wie kann ich dir helfen?
     greet-cooldown: 2m
     threads: 0                       # 0 = automatisch
+
+  memory:
+    embedding-model: bge-m3
+    top-k: 5
+    summarize: true
 
   assistant:
     name: Companion

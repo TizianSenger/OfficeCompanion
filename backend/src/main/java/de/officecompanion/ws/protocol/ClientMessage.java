@@ -13,7 +13,13 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
         @JsonSubTypes.Type(value = ClientMessage.PlaybackDone.class, name = "playback_done"),
         @JsonSubTypes.Type(value = ClientMessage.Cancel.class, name = "cancel"),
         @JsonSubTypes.Type(value = ClientMessage.ResetConversation.class, name = "reset_conversation"),
-        @JsonSubTypes.Type(value = ClientMessage.Camera.class, name = "camera")
+        @JsonSubTypes.Type(value = ClientMessage.Camera.class, name = "camera"),
+        @JsonSubTypes.Type(value = ClientMessage.EnrollmentStart.class, name = "enrollment_start"),
+        @JsonSubTypes.Type(value = ClientMessage.EnrollmentConsent.class, name = "enrollment_consent"),
+        @JsonSubTypes.Type(value = ClientMessage.EnrollmentCancel.class, name = "enrollment_cancel"),
+        @JsonSubTypes.Type(value = ClientMessage.MyDataRequest.class, name = "my_data_request"),
+        @JsonSubTypes.Type(value = ClientMessage.DeleteMyMemory.class, name = "delete_my_memory"),
+        @JsonSubTypes.Type(value = ClientMessage.ForgetMe.class, name = "forget_me")
 })
 public sealed interface ClientMessage {
 
@@ -47,5 +53,28 @@ public sealed interface ClientMessage {
 
     /** Kamera ein- oder ausgeschaltet. */
     record Camera(boolean on) implements ClientMessage {
+    }
+
+    /** Taste "Lern mich kennen". */
+    record EnrollmentStart() implements ClientMessage {
+    }
+
+    /** Ja/Nein-Taste bei der Einwilligung. */
+    record EnrollmentConsent(boolean yes) implements ClientMessage {
+    }
+
+    record EnrollmentCancel() implements ClientMessage {
+    }
+
+    /** "Meine Daten" anzeigen (nur für die gerade erkannte Person). */
+    record MyDataRequest() implements ClientMessage {
+    }
+
+    /** Eigene Erinnerung löschen (nur für die gerade erkannte Person). */
+    record DeleteMyMemory(long id) implements ClientMessage {
+    }
+
+    /** Taste "Vergiss mich" – startet dieselbe Rückfrage wie der Sprachbefehl. */
+    record ForgetMe() implements ClientMessage {
     }
 }

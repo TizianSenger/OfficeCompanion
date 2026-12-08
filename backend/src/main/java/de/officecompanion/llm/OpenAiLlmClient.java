@@ -2,6 +2,7 @@ package de.officecompanion.llm;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.officecompanion.config.OfficeCompanionProperties;
 import java.io.IOException;
@@ -10,8 +11,11 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -30,7 +34,7 @@ public class OpenAiLlmClient implements LlmClient {
 
     @Override
     public void warmUp() throws IOException, InterruptedException {
-        ObjectNode body = baseRequest(List.of(ChatMessage.user("Hallo")), false);
+        ObjectNode body = baseRequest(List.of(ChatMessage.user("Hallo")), List.of(), false);
         body.put("max_tokens", 1);
         HttpResponse<String> response;
         try {
@@ -46,14 +50,35 @@ public class OpenAiLlmClient implements LlmClient {
     @Override
     public String streamChat(List<ChatMessage> messages, Consumer<String> onDelta, CancelToken cancel)
             throws IOException, InterruptedException {
-        HttpResponse<Stream<String>> response = http.send(post(baseRequest(messages, true), config.requestTimeout()),
+        return chat(messages, List.of(), onDelta, cancel).text();
+    }
+
+    private static final class PartialCall {
+        String id;
+        String name = "";
+        final StringBuilder args = new StringBuilder();
+    }
+
+    /** Server/Modelle ohne Werkzeugunterstützung antworten mit HTTP 400 – dann ohne Werkzeuge weiter. */
+    private volatile boolean toolsUnsupported;
+
+    @Override
+    public Result chat(List<ChatMessage> messages, List<ToolSpec> tools, Consumer<String> onDelta, CancelToken cancel)
+            throws IOException, InterruptedException {
+        List<ToolSpec> effectiveTools = toolsUnsupported ? List.of() : tools;
+        HttpResponse<Stream<String>> response = http.send(post(baseRequest(messages, effectiveTools, true), config.requestTimeout()),
                 HttpResponse.BodyHandlers.ofLines());
         var full = new StringBuilder();
+        Map<Integer, PartialCall> partial = new TreeMap<>();
         try (Stream<String> lines = response.body()) {
             cancel.onCancel(lines::close);
             if (response.statusCode() != 200) {
-                throw new IOException("LLM-Server antwortet mit HTTP " + response.statusCode() + ": "
-                        + String.join(" ", lines.limit(5).toList()));
+                String error = String.join(" ", lines.limit(5).toList());
+                if (!effectiveTools.isEmpty() && response.statusCode() == 400 && error.toLowerCase().contains("tool")) {
+                    toolsUnsupported = true;
+                    return chat(messages, List.of(), onDelta, cancel);
+                }
+                throw new IOException("LLM-Server antwortet mit HTTP " + response.statusCode() + ": " + error);
             }
             Iterator<String> it = lines.iterator();
             while (!cancel.isCancelled() && it.hasNext()) {
@@ -65,11 +90,24 @@ public class OpenAiLlmClient implements LlmClient {
                 if (data.equals("[DONE]")) {
                     break;
                 }
-                JsonNode chunk = mapper.readTree(data);
-                String delta = chunk.path("choices").path(0).path("delta").path("content").asText("");
-                if (!delta.isEmpty()) {
-                    full.append(delta);
-                    onDelta.accept(delta);
+                JsonNode delta = mapper.readTree(data).path("choices").path(0).path("delta");
+                String text = delta.path("content").asText("");
+                if (!text.isEmpty()) {
+                    full.append(text);
+                    onDelta.accept(text);
+                }
+                for (JsonNode tc : delta.path("tool_calls")) {
+                    PartialCall p = partial.computeIfAbsent(tc.path("index").asInt(partial.size()), i -> new PartialCall());
+                    if (tc.hasNonNull("id")) {
+                        p.id = tc.get("id").asText();
+                    }
+                    JsonNode fn = tc.path("function");
+                    if (fn.hasNonNull("name")) {
+                        p.name += fn.get("name").asText();
+                    }
+                    if (fn.hasNonNull("arguments")) {
+                        p.args.append(fn.get("arguments").asText());
+                    }
                 }
             }
         } catch (IOException | RuntimeException e) {
@@ -77,13 +115,47 @@ public class OpenAiLlmClient implements LlmClient {
                 throw e;
             }
         }
-        return full.toString();
+        var calls = new ArrayList<ToolCall>();
+        for (PartialCall p : partial.values()) {
+            Map<String, Object> args;
+            try {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> parsed = p.args.isEmpty() ? Map.of() : mapper.readValue(p.args.toString(), Map.class);
+                args = parsed;
+            } catch (IOException e) {
+                args = Map.of();
+            }
+            calls.add(new ToolCall(p.id != null ? p.id : "call_" + (calls.size() + 1), p.name, args));
+        }
+        return new Result(full.toString(), calls);
     }
 
-    private ObjectNode baseRequest(List<ChatMessage> messages, boolean stream) {
+    private ObjectNode baseRequest(List<ChatMessage> messages, List<ToolSpec> tools, boolean stream) throws IOException {
         ObjectNode body = mapper.createObjectNode();
         body.put("model", config.model());
-        body.set("messages", mapper.valueToTree(messages));
+        ArrayNode msgs = body.putArray("messages");
+        for (ChatMessage m : messages) {
+            ObjectNode n = msgs.addObject();
+            n.put("role", m.role());
+            n.put("content", m.content() == null ? "" : m.content());
+            if (m.toolCalls() != null && !m.toolCalls().isEmpty()) {
+                ArrayNode tc = n.putArray("tool_calls");
+                for (ToolCall c : m.toolCalls()) {
+                    ObjectNode call = tc.addObject();
+                    call.put("id", c.id());
+                    call.put("type", "function");
+                    ObjectNode fn = call.putObject("function");
+                    fn.put("name", c.name());
+                    fn.put("arguments", mapper.writeValueAsString(c.arguments()));
+                }
+            }
+            if (m.toolCallId() != null) {
+                n.put("tool_call_id", m.toolCallId());
+            }
+        }
+        if (tools != null && !tools.isEmpty()) {
+            body.set("tools", mapper.valueToTree(tools.stream().map(ToolSpec::toJson).toList()));
+        }
         body.put("stream", stream);
         body.put("temperature", config.temperature());
         body.put("max_tokens", config.maxTokens());

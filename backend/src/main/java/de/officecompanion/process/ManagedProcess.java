@@ -56,6 +56,9 @@ public final class ManagedProcess implements AutoCloseable {
         if (workDir != null) {
             builder.directory(workDir.toFile());
         }
+        // Geheimnisse des Backends nicht an fremde Prozesse weitergeben
+        builder.environment().remove("OC_DB_KEY");
+        builder.environment().remove("OC_CONTROL_TOKEN");
         builder.environment().putAll(environment);
         process = builder.start();
         log.info("{} gestartet (PID {})", name, process.pid());

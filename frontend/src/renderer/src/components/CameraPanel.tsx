@@ -11,10 +11,13 @@ interface Props {
   faces: FaceBox[]
   faceMs: number | null
   presence: PresenceInfo
+  onEnroll: () => void
+  onMyData: () => void
+  enrolling: boolean
 }
 
 /** Live-Kamerabild (gespiegelt) mit HUD-Rahmen um erkannte Gesichter. */
-export function CameraPanel({ attachVideo, state, error, enabled, setEnabled, faces, faceMs, presence }: Props) {
+export function CameraPanel({ attachVideo, state, error, enabled, setEnabled, faces, faceMs, presence, onEnroll, onMyData, enrolling }: Props) {
   const on = state === 'on'
   return (
     <section className="panel camera-panel">
@@ -73,7 +76,19 @@ export function CameraPanel({ attachVideo, state, error, enabled, setEnabled, fa
         <span className={`presence ${presence.present ? (presence.known ? 'known' : 'guest') : ''}`}>
           {presence.present ? (presence.known ? presence.label : 'Gast · es wird nichts gespeichert') : 'Niemand im Bild'}
         </span>
-        {on && faceMs !== null && <span className="mono dim">{faceMs} ms</span>}
+        <span className="camera-foot-right">
+          {on && faceMs !== null && <span className="mono dim">{faceMs} ms</span>}
+          {presence.present && !presence.known && !enrolling && (
+            <button className="chip-button accent" onClick={onEnroll}>
+              Lern mich kennen
+            </button>
+          )}
+          {presence.present && presence.known && (
+            <button className="chip-button accent" onClick={onMyData}>
+              Meine Daten
+            </button>
+          )}
+        </span>
       </footer>
     </section>
   )

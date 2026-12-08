@@ -6,7 +6,7 @@ type Listener = (msg: ServerMessage) => void
 type StateListener = (state: ConnectionState) => void
 type AudioListener = (turnId: number, wav: ArrayBuffer) => void
 
-const CLIENT_VERSION = '0.2.0'
+const CLIENT_VERSION = '1.0.0'
 const MAX_BACKOFF_MS = 5_000
 const PING_INTERVAL_MS = 10_000
 

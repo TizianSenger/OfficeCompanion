@@ -43,7 +43,7 @@ class LlmClientsTest {
         try (var server = new FakeHttpServer((req, ex) -> FakeHttpServer.respond(ex, 200, "application/json",
                 "{\"models\":[{\"name\":\"anderes:latest\"}]}".getBytes(StandardCharsets.UTF_8)))) {
             var client = new OllamaLlmClient(http, mapper, TestConfigs.llm(server.baseUrl(), "ollama"));
-            assertThatThrownBy(client::warmUp).hasMessageContaining("qwen-test").hasMessageContaining("fehlt");
+            assertThatThrownBy(client::warmUp).hasMessageContaining("qwen-test").hasMessageContaining("nicht installiert");
         }
     }
 
@@ -72,6 +72,41 @@ class LlmClientsTest {
             JsonNode body = mapper.readTree(server.requests.getFirst().body());
             assertThat(server.requests.getFirst().path()).isEqualTo("/v1/chat/completions");
             assertThat(body.path("chat_template_kwargs").path("enable_thinking").asBoolean(true)).isFalse();
+        }
+    }
+
+    @Test
+    void ollamaParsesToolCallsAndSendsTools() throws Exception {
+        try (var server = new FakeHttpServer((req, ex) -> FakeHttpServer.streamLines(ex, "application/x-ndjson", List.of(
+                "{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"merke_dir\","
+                        + "\"arguments\":{\"fakt\":\"Anna mag Tee.\"}}}]},\"done\":false}",
+                "{\"message\":{\"content\":\"\"},\"done\":true}")))) {
+            var client = new OllamaLlmClient(http, mapper, TestConfigs.llm(server.baseUrl(), "ollama"));
+            var tools = List.of(ToolSpec.withString("merke_dir", "Merkt sich etwas", "fakt", "Der Fakt"));
+            LlmClient.Result r = client.chat(List.of(ChatMessage.user("Merk dir: ich mag Tee")), tools, d -> { }, new CancelToken());
+
+            assertThat(r.toolCalls()).singleElement().satisfies(c -> {
+                assertThat(c.name()).isEqualTo("merke_dir");
+                assertThat(c.argument("fakt")).isEqualTo("Anna mag Tee.");
+            });
+            JsonNode body = mapper.readTree(server.requests.getFirst().body());
+            assertThat(body.path("tools").get(0).path("function").path("name").asText()).isEqualTo("merke_dir");
+        }
+    }
+
+    @Test
+    void openAiAccumulatesStreamedToolCallArguments() throws Exception {
+        try (var server = new FakeHttpServer((req, ex) -> FakeHttpServer.streamLines(ex, "text/event-stream", List.of(
+                "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"suche_erinnerung\",\"arguments\":\"{\\\"anf\"}}]}}]}",
+                "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"rage\\\": \\\"Urlaub\\\"}\"}}]}}]}",
+                "data: [DONE]")))) {
+            var client = new OpenAiLlmClient(http, mapper, TestConfigs.llm(server.baseUrl(), "openai"));
+            LlmClient.Result r = client.chat(List.of(ChatMessage.user("Wo wollte ich hin?")),
+                    List.of(ToolSpec.withString("suche_erinnerung", "Sucht", "anfrage", "Anfrage")), d -> { }, new CancelToken());
+            assertThat(r.toolCalls()).singleElement().satisfies(c -> {
+                assertThat(c.id()).isEqualTo("c1");
+                assertThat(c.argument("anfrage")).isEqualTo("Urlaub");
+            });
         }
     }
 

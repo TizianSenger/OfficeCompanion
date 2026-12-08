@@ -100,7 +100,7 @@ public final class ArcFaceEmbedder implements AutoCloseable {
         return new float[] {(float) a, (float) b, (float) tx, (float) ty};
     }
 
-    static float[] normalize(float[] v) {
+    public static float[] normalize(float[] v) {
         double sum = 0;
         for (float x : v) {
             sum += x * x;

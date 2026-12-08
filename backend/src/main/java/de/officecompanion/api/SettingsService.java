@@ -1,0 +1,268 @@
+package de.officecompanion.api;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import de.officecompanion.config.LocalOnlyGuard;
+import de.officecompanion.config.OfficeCompanionProperties;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Liest und schreibt die Einstellungen in {@code <home>/config.json}. Die laufende Konfiguration ändert sich
+ * erst nach einem Neustart des Backends (die App startet es dafür neu).
+ */
+@Service
+public class SettingsService {
+
+    public record Llm(String provider, String baseUrl, String model, String apiKey, int contextSize, double temperature,
+                      int maxTokens, String keepAlive) {
+    }
+
+    public record Memory(String embeddingModel, int topK, boolean summarize) {
+    }
+
+    public record Speech(String sttModelFile, String language, String ttsEngine, String piperVoice, double lengthScale,
+                         String kokoroBaseUrl, String kokoroVoice) {
+    }
+
+    public record Assistant(String name, String systemPrompt, int idleTimeoutSeconds) {
+    }
+
+    public record Face(boolean enabled, double matchThreshold, int minFaceSize, int leaveTimeoutSeconds,
+                       boolean greetGuests, String guestGreeting) {
+    }
+
+    public record Settings(Llm llm, Memory memory, Speech speech, Assistant assistant, Face face) {
+    }
+
+    public record TestResult(boolean ok, String message, List<String> models) {
+    }
+
+    private static final Set<String> PROVIDERS = Set.of("ollama", "openai");
+    private static final Set<String> TTS_ENGINES = Set.of("piper", "kokoro");
+
+    private final OfficeCompanionProperties props;
+    private final ObjectMapper mapper;
+    private final HttpClient http;
+
+    public SettingsService(OfficeCompanionProperties props, ObjectMapper mapper, HttpClient http) {
+        this.props = props;
+        this.mapper = mapper.copy().enable(SerializationFeature.INDENT_OUTPUT);
+        this.http = http;
+    }
+
+    private Path configFile() {
+        return props.homeDir().resolve("config.json");
+    }
+
+    /** Die aktuell wirksamen Einstellungen (Stand beim Start des Backends). */
+    public Settings current() {
+        var l = props.llm();
+        var t = props.tts();
+        var f = props.face();
+        return new Settings(
+                new Llm(l.provider(), l.baseUrl().toString(), l.model(), l.apiKey() == null ? "" : l.apiKey(),
+                        l.contextSize(), l.temperature(), l.maxTokens(), l.keepAlive()),
+                new Memory(props.memory().embeddingModel(), props.memory().topK(), props.memory().summarize()),
+                new Speech(props.stt().modelFile(), props.stt().language(), t.engine(), t.piper().voice(),
+                        t.piper().lengthScale(), t.kokoro().baseUrl().toString(), t.kokoro().voice()),
+                new Assistant(props.assistant().name(), props.assistant().systemPrompt(),
+                        (int) props.conversation().idleTimeout().toSeconds()),
+                new Face(f.enabled(), f.matchThreshold(), f.minFaceSize(), (int) f.leaveTimeout().toSeconds(),
+                        f.greetGuests(), f.guestGreeting()));
+    }
+
+    /** Prüft und speichert die Einstellungen in config.json (andere Schlüssel bleiben erhalten). */
+    public synchronized void save(Settings s) throws IOException {
+        validate(s);
+        Path file = configFile();
+        ObjectNode root = Files.exists(file)
+                ? (ObjectNode) mapper.readTree(Files.readString(file, StandardCharsets.UTF_8))
+                : mapper.createObjectNode();
+        ObjectNode oc = obj(root, "officecompanion");
+
+        ObjectNode llm = obj(oc, "llm");
+        llm.put("provider", s.llm().provider());
+        llm.put("base-url", s.llm().baseUrl().strip());
+        llm.put("model", s.llm().model().strip());
+        llm.put("api-key", s.llm().apiKey() == null ? "" : s.llm().apiKey());
+        llm.put("context-size", s.llm().contextSize());
+        llm.put("temperature", s.llm().temperature());
+        llm.put("max-tokens", s.llm().maxTokens());
+        llm.put("keep-alive", s.llm().keepAlive() == null ? "" : s.llm().keepAlive());
+
+        ObjectNode memory = obj(oc, "memory");
+        memory.put("embedding-model", s.memory().embeddingModel().strip());
+        memory.put("top-k", s.memory().topK());
+        memory.put("summarize", s.memory().summarize());
+
+        ObjectNode stt = obj(oc, "stt");
+        stt.put("model-file", s.speech().sttModelFile().strip());
+        stt.put("language", s.speech().language().strip());
+        ObjectNode tts = obj(oc, "tts");
+        tts.put("engine", s.speech().ttsEngine());
+        ObjectNode piper = obj(tts, "piper");
+        piper.put("voice", s.speech().piperVoice().strip());
+        piper.put("length-scale", s.speech().lengthScale());
+        ObjectNode kokoro = obj(tts, "kokoro");
+        kokoro.put("base-url", s.speech().kokoroBaseUrl().strip());
+        kokoro.put("voice", s.speech().kokoroVoice().strip());
+
+        ObjectNode assistant = obj(oc, "assistant");
+        assistant.put("name", s.assistant().name().strip());
+        assistant.put("system-prompt", s.assistant().systemPrompt().strip());
+        obj(oc, "conversation").put("idle-timeout", s.assistant().idleTimeoutSeconds() + "s");
+
+        ObjectNode face = obj(oc, "face");
+        face.put("enabled", s.face().enabled());
+        face.put("match-threshold", s.face().matchThreshold());
+        face.put("min-face-size", s.face().minFaceSize());
+        face.put("leave-timeout", s.face().leaveTimeoutSeconds() + "s");
+        face.put("greet-guests", s.face().greetGuests());
+        face.put("guest-greeting", s.face().guestGreeting().strip());
+
+        Files.createDirectories(file.getParent());
+        Path tmp = file.resolveSibling("config.json.tmp");
+        Files.writeString(tmp, mapper.writeValueAsString(root), StandardCharsets.UTF_8);
+        Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+    }
+
+    private static ObjectNode obj(ObjectNode parent, String key) {
+        JsonNode n = parent.get(key);
+        return n instanceof ObjectNode o ? o : parent.putObject(key);
+    }
+
+    private static void validate(Settings s) {
+        var errors = new ArrayList<String>();
+        if (s.llm() == null || s.memory() == null || s.speech() == null || s.assistant() == null || s.face() == null) {
+            throw bad("Unvollständige Einstellungen.");
+        }
+        if (!PROVIDERS.contains(s.llm().provider())) {
+            errors.add("LLM-Provider muss ollama oder openai sein.");
+        }
+        checkLocalUrl("LLM-Adresse", s.llm().baseUrl(), errors);
+        checkLocalUrl("Kokoro-Adresse", s.speech().kokoroBaseUrl(), errors);
+        if (blank(s.llm().model())) {
+            errors.add("Bitte ein Modell angeben.");
+        }
+        if (s.llm().contextSize() < 1024 || s.llm().contextSize() > 262_144) {
+            errors.add("Kontextgröße muss zwischen 1024 und 262144 liegen.");
+        }
+        if (s.llm().temperature() < 0 || s.llm().temperature() > 2) {
+            errors.add("Temperatur muss zwischen 0 und 2 liegen.");
+        }
+        if (s.llm().maxTokens() < 32 || s.llm().maxTokens() > 8192) {
+            errors.add("Maximale Antwortlänge muss zwischen 32 und 8192 Tokens liegen.");
+        }
+        if (blank(s.memory().embeddingModel())) {
+            errors.add("Bitte ein Embedding-Modell angeben.");
+        }
+        if (s.memory().topK() < 0 || s.memory().topK() > 20) {
+            errors.add("Anzahl Erinnerungen im Prompt muss zwischen 0 und 20 liegen.");
+        }
+        if (blank(s.speech().sttModelFile()) || !s.speech().sttModelFile().matches("[\\w.\\-]+\\.bin")) {
+            errors.add("Whisper-Modell muss ein Dateiname wie ggml-large-v3-turbo.bin sein.");
+        }
+        if (!TTS_ENGINES.contains(s.speech().ttsEngine())) {
+            errors.add("Sprachausgabe muss piper oder kokoro sein.");
+        }
+        if (blank(s.speech().piperVoice()) || !s.speech().piperVoice().matches("[a-z]{2,3}_[A-Z]{2}-[\\w\\-]+-(x_low|low|medium|high)")) {
+            errors.add("Piper-Stimme muss wie de_DE-thorsten-high aussehen.");
+        }
+        if (s.speech().lengthScale() < 0.5 || s.speech().lengthScale() > 2) {
+            errors.add("Sprechtempo muss zwischen 0,5 und 2 liegen.");
+        }
+        if (blank(s.assistant().name()) || blank(s.assistant().systemPrompt())) {
+            errors.add("Name und Systemprompt dürfen nicht leer sein.");
+        }
+        if (s.assistant().idleTimeoutSeconds() < 10 || s.assistant().idleTimeoutSeconds() > 3600) {
+            errors.add("Gesprächsende nach Stille muss zwischen 10 und 3600 Sekunden liegen.");
+        }
+        if (s.face().matchThreshold() < 0.2 || s.face().matchThreshold() > 0.9) {
+            errors.add("Erkennungsschwelle muss zwischen 0,2 und 0,9 liegen.");
+        }
+        if (s.face().minFaceSize() < 20 || s.face().minFaceSize() > 400) {
+            errors.add("Mindestgröße eines Gesichts muss zwischen 20 und 400 Pixeln liegen.");
+        }
+        if (s.face().leaveTimeoutSeconds() < 2 || s.face().leaveTimeoutSeconds() > 120) {
+            errors.add("'Person gegangen nach' muss zwischen 2 und 120 Sekunden liegen.");
+        }
+        if (blank(s.face().guestGreeting())) {
+            errors.add("Die Begrüßung darf nicht leer sein.");
+        }
+        if (!errors.isEmpty()) {
+            throw bad(String.join(" ", errors));
+        }
+    }
+
+    private static void checkLocalUrl(String what, String url, List<String> errors) {
+        try {
+            URI uri = URI.create(url.strip());
+            if (uri.getScheme() == null || !uri.getScheme().startsWith("http")) {
+                errors.add(what + " muss mit http:// beginnen.");
+                return;
+            }
+            LocalOnlyGuard.requireLocal(what, uri);
+        } catch (IllegalStateException e) {
+            errors.add(what + " muss auf diesem Rechner liegen (127.0.0.1 oder localhost) – Datenschutz.");
+        } catch (IllegalArgumentException | NullPointerException e) {
+            errors.add(what + " ist keine gültige Adresse.");
+        }
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
+    }
+
+    private static ResponseStatusException bad(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    /** Verbindungstest: Ist der Server erreichbar, welche Modelle gibt es? */
+    public TestResult testLlm(String provider, String baseUrl, String apiKey) {
+        var errors = new ArrayList<String>();
+        checkLocalUrl("LLM-Adresse", baseUrl == null ? "" : baseUrl, errors);
+        if (!errors.isEmpty()) {
+            return new TestResult(false, String.join(" ", errors), List.of());
+        }
+        boolean ollama = "ollama".equalsIgnoreCase(provider);
+        URI uri = URI.create(baseUrl.strip()).resolve(ollama ? "/api/tags" : "/v1/models");
+        try {
+            var builder = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(4)).GET();
+            if (!ollama && apiKey != null && !apiKey.isBlank()) {
+                builder.header("Authorization", "Bearer " + apiKey);
+            }
+            HttpResponse<String> r = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            if (r.statusCode() != 200) {
+                return new TestResult(false, "Server antwortet mit HTTP " + r.statusCode(), List.of());
+            }
+            JsonNode root = mapper.readTree(r.body());
+            var models = new ArrayList<String>();
+            for (JsonNode m : ollama ? root.path("models") : root.path("data")) {
+                models.add(ollama ? m.path("name").asText() : m.path("id").asText());
+            }
+            models.sort(String::compareToIgnoreCase);
+            return new TestResult(true, "Verbunden – " + models.size() + " Modelle gefunden.", models);
+        } catch (IOException e) {
+            return new TestResult(false, "Nicht erreichbar: " + e.getMessage(), List.of());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new TestResult(false, "Abgebrochen", List.of());
+        }
+    }
+}

@@ -22,6 +22,12 @@ export type ClientMessage =
   | { type: 'cancel' }
   | { type: 'reset_conversation' }
   | { type: 'camera'; on: boolean }
+  | { type: 'enrollment_start' }
+  | { type: 'enrollment_consent'; yes: boolean }
+  | { type: 'enrollment_cancel' }
+  | { type: 'my_data_request' }
+  | { type: 'delete_my_memory'; id: number }
+  | { type: 'forget_me' }
 
 export type ServerMessage =
   | { type: 'welcome'; sessionId: string; serverVersion: string }
@@ -42,7 +48,43 @@ export type ServerMessage =
     }
   | { type: 'faces'; faces: FaceBox[]; ms: number }
   | { type: 'presence'; present: boolean; label: string | null; known: boolean }
+  | EnrollmentMessage
+  | MyDataMessage
+  | { type: 'notice'; text: string }
   | { type: 'error'; message: string }
+
+export type EnrollmentStage = 'consent' | 'name' | 'confirm_name' | 'role' | 'capture' | 'done' | 'aborted'
+
+export interface EnrollmentMessage {
+  type: 'enrollment'
+  stage: EnrollmentStage
+  instruction: string | null
+  progress: number
+  total: number
+  notice: string | null
+  name: string
+  role: string
+}
+
+export interface MemoryItem {
+  id: number
+  type: 'fakt' | 'notiz' | 'gespraechszusammenfassung'
+  text: string
+  createdAt: string
+}
+
+export interface MyDataMessage {
+  type: 'my_data'
+  personId: number
+  name: string
+  role: string | null
+  createdAt: string
+  consentAt: string | null
+  noticeVersion: string | null
+  faceVectors: number
+  memories: MemoryItem[]
+  conversations: number
+}
 
 /** Gesicht im Kamerabild, Koordinaten relativ (0..1) zum unverspiegelten Bild. */
 export interface FaceBox {

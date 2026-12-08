@@ -20,23 +20,25 @@ public class ConversationSessionFactory {
     private final TtsEngine tts;
     private final PromptBuilder prompts;
     private final ServiceSupervisor supervisor;
+    private final PersonalData personal;
     private final OfficeCompanionProperties props;
     private final ScheduledExecutorService scheduler =
-            Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().name("conversation-timer").factory());
+            Executors.newScheduledThreadPool(1, Thread.ofVirtual().name("conversation-timer").factory());
 
     public ConversationSessionFactory(SttClient stt, LlmClient llm, TtsEngine tts, PromptBuilder prompts,
-                                      ServiceSupervisor supervisor, OfficeCompanionProperties props) {
+                                      ServiceSupervisor supervisor, PersonalData personal, OfficeCompanionProperties props) {
         this.stt = stt;
         this.llm = llm;
         this.tts = tts;
         this.prompts = prompts;
         this.supervisor = supervisor;
+        this.personal = personal;
         this.props = props;
     }
 
     public ConversationSession create(ClientSink sink) {
-        return new ConversationSession(stt, llm, tts, prompts, supervisor::isReady, props.conversation(), props.face(),
-                scheduler, sink);
+        return new ConversationSession(stt, llm, tts, prompts, supervisor::isReady, personal, props.conversation(),
+                props.face(), props.memory(), scheduler, sink);
     }
 
     @PreDestroy

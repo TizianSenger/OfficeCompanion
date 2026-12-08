@@ -32,9 +32,18 @@ public final class TestConfigs {
         return new OfficeCompanionProperties.Assistant("Companion", "Du bist {name}. Zeit: {datetime}.");
     }
 
+    public static OfficeCompanionProperties.Memory memory() {
+        return new OfficeCompanionProperties.Memory("bge-m3", 5, true);
+    }
+
     /** Vollständige Properties mit Test-Assistent (für Komponenten, die das Ganze erwarten). */
     public static OfficeCompanionProperties assistantProps() {
-        return new OfficeCompanionProperties(".", llm(URI.create("http://127.0.0.1:1"), "ollama"),
-                stt(URI.create("http://127.0.0.1:1")), null, conversation(Duration.ofMinutes(1)), assistant(), face());
+        return props(".");
+    }
+
+    public static OfficeCompanionProperties props(String home) {
+        return new OfficeCompanionProperties(home, llm(URI.create("http://127.0.0.1:1"), "ollama"),
+                stt(URI.create("http://127.0.0.1:1")), null, conversation(Duration.ofMinutes(1)), assistant(), face(),
+                memory());
     }
 }

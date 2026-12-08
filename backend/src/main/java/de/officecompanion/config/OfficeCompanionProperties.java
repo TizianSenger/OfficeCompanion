@@ -24,7 +24,22 @@ public record OfficeCompanionProperties(
         @Valid @NotNull Tts tts,
         @Valid @NotNull Conversation conversation,
         @Valid @NotNull Assistant assistant,
-        @Valid @NotNull Face face) {
+        @Valid @NotNull Face face,
+        @Valid @NotNull Memory memory) {
+
+    public Path dataDir() {
+        return homeDir().resolve("data");
+    }
+
+    /**
+     * Persönliches Gedächtnis (nur für Personen mit Einwilligung).
+     *
+     * @param embeddingModel Modell für Text-Embeddings (über den LLM-Server)
+     * @param topK           so viele passende Erinnerungen kommen in den Prompt
+     * @param summarize      Gespräche am Ende zusammenfassen und speichern
+     */
+    public record Memory(@NotBlank String embeddingModel, @Positive int topK, boolean summarize) {
+    }
 
     public Path homeDir() {
         return Path.of(home).toAbsolutePath().normalize();
