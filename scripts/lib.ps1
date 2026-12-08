@@ -107,6 +107,9 @@ function Save-CheckedDownload {
         [long]$Size = 0
     )
     $expected = if ($Sha256) { $Sha256.ToLowerInvariant() -replace '^sha256:', '' } else { $null }
+    if ($expected -and $expected -notmatch '^[0-9a-f]{64}$') {
+        throw "Invalid SHA-256 for $What. The checksum source did not return a valid 64-character hash; check network/proxy access and retry."
+    }
     if ((Test-Path $File) -and $expected -and (Get-Sha256 $File) -eq $expected) {
         Write-Ok "$What already downloaded"
         return

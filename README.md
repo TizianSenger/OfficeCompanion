@@ -27,6 +27,12 @@ App-Fenster). Danach startet die App in Sekunden – im Vollbild und immer im Vo
 | Gesichtsnetz MediaPipe Face Mesh V2 (478 Punkte, Apache-2.0) | Hugging Face fernandotonon/QtMeshEditor-facemesh-onnx | `runtime\models\face\` |
 | Ollama selbst (nur falls nicht installiert) | GitHub ollama | Ollama |
 
+**JDK manuell installieren:** Falls der automatische Download wegen Netzwerk oder Proxy scheitert,
+lade das [Microsoft Build of OpenJDK 21](https://learn.microsoft.com/en-us/java/openjdk/download#openjdk-21)
+als **Windows x64 ZIP** herunter. Entpacke den enthaltenen JDK-Ordner nach
+`runtime\tools\jdk`, sodass `runtime\tools\jdk\bin\java.exe` existiert. Benötigt wird eine
+Visual-C++-Laufzeit ab Version 14.40; das Microsoft-JDK enthält eine passende Laufzeit.
+
 Jeder Download wird gegen seine SHA-256-Prüfsumme geprüft. **Sprachmodelle werden nie automatisch
 heruntergeladen:** Welches der in Ollama installierten Modelle verwendet wird, wählst du unter
 Einstellungen → Sprachmodell (Liste der installierten Modelle). Beim ersten Start wird ein vorhandenes
