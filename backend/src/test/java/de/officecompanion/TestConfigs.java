@@ -24,7 +24,7 @@ public final class TestConfigs {
     }
 
     public static OfficeCompanionProperties.Face face() {
-        return new OfficeCompanionProperties.Face(true, "det.onnx", "rec.onnx", 320, 0.5f, 0.4f, 60,
+        return new OfficeCompanionProperties.Face(true, "det.onnx", "rec.onnx", "", 320, 0.5f, 0.4f, 60,
                 Duration.ofSeconds(3), Duration.ofSeconds(1), Duration.ofSeconds(6), true, "Hello guest!", Duration.ofMinutes(2), 0);
     }
 

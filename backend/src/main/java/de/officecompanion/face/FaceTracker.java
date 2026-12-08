@@ -2,7 +2,9 @@ package de.officecompanion.face;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Verfolgt Gesichter über aufeinanderfolgende Bilder (Überlappung der Boxen), damit ArcFace nur für
@@ -76,6 +78,7 @@ public final class FaceTracker {
      */
     public List<Track> update(List<DetectedFace> faces, long now, Identifier identifier) throws Exception {
         List<Track> seen = new ArrayList<>();
+        Map<Track, DetectedFace> current = new IdentityHashMap<>();
         List<Track> free = new ArrayList<>(tracks);
         for (DetectedFace face : faces) {
             Track best = null;
@@ -98,6 +101,7 @@ public final class FaceTracker {
                 best.lastSeenNanos = now;
             }
             seen.add(best);
+            current.put(best, face);
             if (best.identity == null) {
                 best.identity = identifier.identify(face);
                 best.lastIdentifiedNanos = now;
@@ -106,25 +110,36 @@ public final class FaceTracker {
         tracks.removeIf(t -> now - t.lastSeenNanos > FORGET_AFTER_NANOS);
         seen.sort(Comparator.comparingDouble(Track::area).reversed());
 
-        // Hauptgesicht regelmäßig erneut abgleichen (falls jemand anderes an dieselbe Stelle tritt).
+        // Regelmäßig erneut abgleichen (falls jemand anderes an dieselbe Stelle tritt oder ein Gesicht beim
+        // ersten Blick schräg war): das Hauptgesicht und je Bild ein weiteres – alle Personen im Bild
+        // kommen reihum dran, die Rechenzeit pro Bild bleibt begrenzt.
         if (!seen.isEmpty()) {
             Track primary = seen.getFirst();
             if (now - primary.lastIdentifiedNanos > reidentifyNanos) {
-                for (DetectedFace face : faces) {
-                    if (face.box() == primary.box) {
-                        Identity again = identifier.identify(face);
-                        // Ein durchgehend verfolgtes Gesicht wechselt nicht zum Gast, nur weil es gerade
-                        // schräg in die Kamera schaut – nur eine andere bekannte Person ersetzt die Erkennung.
-                        if (again.known() || !primary.identity.known()) {
-                            primary.identity = again;
-                        }
-                        primary.lastIdentifiedNanos = now;
-                        break;
-                    }
+                reidentify(primary, current.get(primary), now, identifier);
+            }
+            Track other = null;
+            for (Track t : seen.subList(1, seen.size())) {
+                if (now - t.lastIdentifiedNanos > reidentifyNanos
+                        && (other == null || t.lastIdentifiedNanos < other.lastIdentifiedNanos)) {
+                    other = t;
                 }
+            }
+            if (other != null) {
+                reidentify(other, current.get(other), now, identifier);
             }
         }
         return seen;
+    }
+
+    private static void reidentify(Track track, DetectedFace face, long now, Identifier identifier) throws Exception {
+        Identity again = identifier.identify(face);
+        // Ein durchgehend verfolgtes Gesicht wechselt nicht zum Gast, nur weil es gerade
+        // schräg in die Kamera schaut – nur eine andere bekannte Person ersetzt die Erkennung.
+        if (again.known() || !track.identity.known()) {
+            track.identity = again;
+        }
+        track.lastIdentifiedNanos = now;
     }
 
     public void reset() {

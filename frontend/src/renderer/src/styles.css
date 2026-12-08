@@ -1477,3 +1477,49 @@ canvas.face-overlay {
   gap: 12px;
   margin-top: 14px;
 }
+
+/* ---- Hochformat (Monitor hochkant) ------------------------------------------------
+   Oben die KI, darunter Kamera und Verlauf untereinander über die volle Breite. */
+@media (orientation: portrait) {
+  .topbar {
+    padding: 12px 18px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .topbar-right {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 16px;
+    padding: 14px 18px;
+  }
+
+  .stage-status {
+    margin-top: -4px;
+  }
+
+  .caption {
+    margin: 10px 0 6px;
+    font-size: 20px;
+  }
+
+  .side {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .camera-view {
+    max-height: none;
+    height: min(34vh, calc((100vw - 70px) * 3 / 4));
+    aspect-ratio: auto;
+  }
+
+  .statusbar {
+    flex-wrap: wrap;
+    padding: 10px 18px;
+  }
+}

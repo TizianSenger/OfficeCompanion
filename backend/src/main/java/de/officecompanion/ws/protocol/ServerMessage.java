@@ -79,7 +79,7 @@ public sealed interface ServerMessage {
      * Ein Gesicht: Box und 5 Landmarken (Augen, Nase, Mundwinkel als x0, y0, x1, y1 …), relativ 0..1;
      * {@code track} bleibt für dasselbe Gesicht über die Bilder gleich (für weiche Bewegung im Frontend).
      */
-    record FaceBox(int track, float x, float y, float w, float h, float[] landmarks, float score, String label,
+    record FaceBox(int track, float x, float y, float w, float h, float[] landmarks, float[] mesh, float score, String label,
                    boolean known, float similarity) {
     }
 

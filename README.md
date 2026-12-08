@@ -23,7 +23,7 @@ App-Fenster). Danach startet die App in Sekunden – im Vollbild und immer im Vo
 | Whisper-Modell large-v3-turbo | Hugging Face | `runtime\models\whisper\` |
 | Piper (eigene Python-Umgebung über uv; nutzt vorhandenes Python 3.12, falls installiert) | GitHub astral-sh/uv, PyPI | `runtime\tools\` |
 | Stimme en_US-lessac-high | Hugging Face rhasspy/piper-voices | `runtime\models\piper\` |
-| Gesichtsmodelle SCRFD + ArcFace (InsightFace buffalo_l) | GitHub deepinsight/insightface | `runtime\models\face\` |
+| Gesichtsmodelle SCRFD + ArcFace + 106-Punkte-Landmarken (InsightFace buffalo_l) | GitHub deepinsight/insightface | `runtime\models\face\` |
 | Ollama selbst (nur falls nicht installiert) | GitHub ollama | Ollama |
 
 Jeder Download wird gegen seine SHA-256-Prüfsumme geprüft. **Sprachmodelle werden nie automatisch

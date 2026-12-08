@@ -6,6 +6,7 @@ import { BackendProcess, isBackendUp } from './backend'
 import { resolvePaths } from './paths'
 import { databaseKey } from './secrets'
 import { runSetup } from './setup'
+import { migrateConfigToEnglish } from './configMigration'
 
 const DEV_URL = process.env['ELECTRON_RENDERER_URL']
 const APP_ORIGIN = 'app://officecompanion'
@@ -227,6 +228,11 @@ async function bootSequence(): Promise<void> {
       setBoot('backend', 'Restarting …')
       await backend.stop()
       backend = null
+    }
+    try {
+      for (const change of migrateConfigToEnglish(paths.home)) bootLog(`Settings updated: ${change}`)
+    } catch (e) {
+      bootLog(`Could not update the settings file: ${e instanceof Error ? e.message : String(e)}`)
     }
     if (paths.setupScript) {
       setBoot('setup', 'Setup: checking tools and models …')

@@ -120,22 +120,26 @@ public final class VisionSession implements AutoCloseable, FaceCapture {
             // Kennenlernen (nur nach Einwilligung): Vektor an den Ablauf geben
             sink.accept(faces.embed(image, detected.getFirst()));
         }
+        long tDetect = System.nanoTime();
         List<FaceTracker.Track> tracks = tracker.update(detected, now, face -> faces.identify(image, face));
-        long ms = (System.nanoTime() - t0) / 1_000_000;
+        long tIdentify = System.nanoTime();
 
         var boxes = new ArrayList<ServerMessage.FaceBox>(tracks.size());
         for (FaceTracker.Track t : tracks) {
             float[] b = t.box();
-            float[] lm = new float[10];
-            float[] src = t.landmarks();
-            for (int i = 0; i < 5 && src != null; i++) {
-                lm[2 * i] = clamp(src[2 * i] / image.width());
-                lm[2 * i + 1] = clamp(src[2 * i + 1] / image.height());
-            }
+            float[] lm = relative(t.landmarks(), image);
+            // Gesichtsnetz (106 Punkte) für jedes Gesicht im Bild – nur für die Anzeige, wird nicht gespeichert.
+            float[] mesh = relative(faces.mesh(image, b), image);
             boxes.add(new ServerMessage.FaceBox(t.id(),
                     clamp(b[0] / image.width()), clamp(b[1] / image.height()),
                     clamp((b[2] - b[0]) / image.width()), clamp((b[3] - b[1]) / image.height()),
-                    lm, t.score(), t.identity().label(), t.identity().known(), t.identity().similarity()));
+                    lm, mesh, t.score(), t.identity().label(), t.identity().known(), t.identity().similarity()));
+        }
+        long end = System.nanoTime();
+        long ms = (end - t0) / 1_000_000;
+        if (log.isDebugEnabled()) {
+            log.debug("Frame {}x{}: {} faces, detect {} ms, identify {} ms, mesh {} ms", image.width(), image.height(),
+                    tracks.size(), (tDetect - t0) / 1_000_000, (tIdentify - tDetect) / 1_000_000, (end - tIdentify) / 1_000_000);
         }
         listener.send(new ServerMessage.Faces(boxes, ms));
         handle(presence.update(tracks.isEmpty() ? null : tracks.getFirst().identity(), now));
@@ -178,6 +182,19 @@ public final class VisionSession implements AutoCloseable, FaceCapture {
     @Override
     public boolean singleFaceVisible() {
         return cameraOn && lastFaceCount == 1;
+    }
+
+    /** Bildkoordinaten → relativ 0..1, auf 4 Stellen gerundet (kürzere Nachrichten). */
+    private static float[] relative(float[] points, RgbImage image) {
+        if (points == null) {
+            return null;
+        }
+        float[] out = new float[points.length];
+        for (int i = 0; i < points.length; i++) {
+            float v = clamp(points[i] / (i % 2 == 0 ? image.width() : image.height()));
+            out[i] = Math.round(v * 10000f) / 10000f;
+        }
+        return out;
     }
 
     private static float clamp(float v) {

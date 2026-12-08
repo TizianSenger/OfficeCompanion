@@ -99,7 +99,8 @@ public record OfficeCompanionProperties(
     /**
      * Gesichtserkennung.
      *
-     * @param detectorSize      Eingabegröße des Detektors (Vielfaches von 32); 320 reicht für Personen vor dem Terminal
+     * @param landmarkFile      optional: 106-Punkte-Modell für das Gesichtsnetz in der Anzeige (leer = nur 5 Punkte)
+     * @param detectorSize      Eingabegröße des Detektors (Vielfaches von 32); 480 findet auch Personen weiter hinten
      * @param matchThreshold    ab dieser Kosinus-Ähnlichkeit gilt ein Gesicht als bekannte Person
      * @param minFaceSize       kleinere Gesichter (Pixel, im Kamerabild) werden ignoriert – Leute weiter hinten im Raum
      * @param reidentifyEvery   wie oft das Hauptgesicht erneut abgeglichen wird
@@ -110,6 +111,7 @@ public record OfficeCompanionProperties(
             boolean enabled,
             @NotBlank String detectorFile,
             @NotBlank String recognizerFile,
+            String landmarkFile,
             @Positive int detectorSize,
             float detectionThreshold,
             float matchThreshold,

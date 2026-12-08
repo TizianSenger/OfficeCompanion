@@ -9,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
@@ -22,10 +24,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class FaceService {
 
+    private static final Logger log = LoggerFactory.getLogger(FaceService.class);
+
     private final OfficeCompanionProperties props;
     private final KnownFaces knownFaces;
     private volatile ScrfdDetector detector;
     private volatile ArcFaceEmbedder embedder;
+    private volatile Landmark106Detector landmarks;
 
     public FaceService(OfficeCompanionProperties props, ObjectProvider<KnownFaces> knownFaces) {
         this.props = props;
@@ -59,6 +64,9 @@ public class FaceService {
         int threads = face.threads() > 0 ? face.threads() : Math.max(2, Math.min(8, Runtime.getRuntime().availableProcessors() / 2));
         options.setIntraOpNumThreads(threads);
         options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
+        // Drei Modelle laufen direkt nacheinander, jedes mit eigenem Thread-Pool: Warten die Threads aktiv
+        // ("spinning") auf Arbeit, blockieren sich die Pools gegenseitig und die CPU ist voll ausgelastet.
+        options.addConfigEntry("session.intra_op.allow_spinning", "0");
         var newDetector = new ScrfdDetector(env, env.createSession(det.toString(), options), face.detectorSize(),
                 face.detectionThreshold());
         var newEmbedder = new ArcFaceEmbedder(env, env.createSession(rec.toString(), options));
@@ -68,15 +76,42 @@ public class FaceService {
         newEmbedder.embed(blank, new float[] {280, 200, 360, 200, 320, 240, 290, 290, 350, 290});
         detector = newDetector;
         embedder = newEmbedder;
+        landmarks = loadLandmarks(env, options, dir);
         return describe();
     }
 
     private String describe() {
-        return "SCRFD " + props.face().detectorSize() + " + ArcFace · CPU";
+        return "SCRFD " + props.face().detectorSize() + " + ArcFace" + (landmarks != null ? " + 106 landmarks" : "") + " · CPU";
     }
 
     public List<DetectedFace> detect(RgbImage image) throws OrtException {
         return detector.detect(image);
+    }
+
+    /** Das 106-Punkte-Modell ist optional: fehlt es, zeigt die Anzeige nur die 5 Punkte des Detektors. */
+    private Landmark106Detector loadLandmarks(OrtEnvironment env, OrtSession.SessionOptions options, Path dir) {
+        String file = props.face().landmarkFile();
+        if (file == null || file.isBlank() || !Files.isRegularFile(dir.resolve(file))) {
+            return null;
+        }
+        try {
+            var detector = new Landmark106Detector(env, env.createSession(dir.resolve(file).toString(), options));
+            detector.detect(new RgbImage(640, 480, new int[640 * 480]), new float[] {270, 170, 370, 310});
+            return detector;
+        } catch (OrtException | RuntimeException e) {
+            log.warn("Landmark model {} could not be loaded, showing 5 points only: {}", file, e.getMessage());
+            return null;
+        }
+    }
+
+    public boolean hasMesh() {
+        return landmarks != null;
+    }
+
+    /** 106 Gesichtspunkte (Bildkoordinaten) für die Anzeige, oder null ohne Landmarkenmodell. */
+    public float[] mesh(RgbImage image, float[] box) throws OrtException {
+        Landmark106Detector l = landmarks;
+        return l == null ? null : l.detect(image, box);
     }
 
     /** Berechnet den Vektor, vergleicht ihn und verwirft ihn wieder. */
@@ -102,7 +137,11 @@ public class FaceService {
         if (embedder != null) {
             embedder.close();
         }
+        if (landmarks != null) {
+            landmarks.close();
+        }
         detector = null;
         embedder = null;
+        landmarks = null;
     }
 }

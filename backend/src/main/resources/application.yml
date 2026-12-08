@@ -75,10 +75,11 @@ officecompanion:
     enabled: true
     detector-file: det_10g.onnx      # SCRFD (InsightFace buffalo_l)
     recognizer-file: w600k_r50.onnx  # ArcFace R50 (InsightFace buffalo_l)
-    detector-size: 320
+    landmark-file: 2d106det.onnx     # 106 Punkte für das Gesichtsnetz (optional)
+    detector-size: 480               # 480 statt 320: findet auch kleinere Gesichter (Personen weiter hinten)
     detection-threshold: 0.5
     match-threshold: 0.40
-    min-face-size: 60
+    min-face-size: 36
     reidentify-every: 3s
     arrive-after: 1s                 # so lange muss jemand im Bild sein (nicht nur vorbeigehen)
     leave-timeout: 6s

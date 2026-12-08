@@ -96,6 +96,8 @@ export interface FaceBox {
   h: number
   /** 5 Landmarken: Augen, Nase, Mundwinkel als x0, y0, x1, y1 … */
   landmarks: number[]
+  /** 106 Gesichtspunkte (Kinnlinie, Brauen, Augen, Nase, Lippen) – leer ohne Landmarkenmodell. */
+  mesh: number[] | null
   score: number
   label: string
   known: boolean
