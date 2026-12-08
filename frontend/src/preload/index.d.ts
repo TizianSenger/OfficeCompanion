@@ -21,6 +21,8 @@ declare global {
         restart: () => Promise<void>
         getKiosk: () => Promise<boolean>
         setKiosk: (on: boolean) => Promise<boolean>
+        getKeepAwake: () => Promise<boolean>
+        setKeepAwake: (on: boolean) => Promise<boolean>
         quit: () => Promise<void>
       }
     }

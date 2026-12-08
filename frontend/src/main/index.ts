@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
-import { app, BrowserWindow, ipcMain, protocol, session } from 'electron'
+import { app, BrowserWindow, ipcMain, powerSaveBlocker, protocol, session } from 'electron'
 import { BackendProcess, isBackendUp } from './backend'
 import { resolvePaths } from './paths'
 import { databaseKey } from './secrets'
@@ -50,6 +50,34 @@ function loadKiosk(): boolean {
 
 let kiosk = loadKiosk()
 let allowClose = false
+
+// ---- Wach halten: Bildschirm aus, Ruhezustand und die daran hängende Sperre verhindern --------
+// Wie bei Videoplayern/Präsentationen (Windows-Power-Request "Display required"). Eine per
+// Gruppenrichtlinie erzwungene Inaktivitätssperre der IT wird dadurch NICHT umgangen.
+function loadUi(): { kiosk?: boolean; keepAwake?: boolean } {
+  try {
+    return JSON.parse(readFileSync(uiFile, 'utf8'))
+  } catch {
+    return {}
+  }
+}
+
+let keepAwake = loadUi().keepAwake !== false
+let awakeBlocker: number | null = null
+
+function applyKeepAwake(): void {
+  if (keepAwake && awakeBlocker === null) {
+    awakeBlocker = powerSaveBlocker.start('prevent-display-sleep')
+  } else if (!keepAwake && awakeBlocker !== null) {
+    powerSaveBlocker.stop(awakeBlocker)
+    awakeBlocker = null
+  }
+}
+
+async function saveUi(): Promise<void> {
+  mkdirSync(paths.home, { recursive: true })
+  await writeFile(uiFile, JSON.stringify({ kiosk, keepAwake }, null, 2))
+}
 
 function applyKiosk(): void {
   if (!mainWindow) return
@@ -235,10 +263,16 @@ ipcMain.handle('app:restart', () => {
 ipcMain.handle('app:getKiosk', () => kiosk)
 ipcMain.handle('app:setKiosk', async (_e, value: boolean) => {
   kiosk = Boolean(value)
-  mkdirSync(paths.home, { recursive: true })
-  await writeFile(uiFile, JSON.stringify({ kiosk }, null, 2))
+  await saveUi()
   applyKiosk()
   return kiosk
+})
+ipcMain.handle('app:getKeepAwake', () => keepAwake)
+ipcMain.handle('app:setKeepAwake', async (_e, value: boolean) => {
+  keepAwake = Boolean(value)
+  await saveUi()
+  applyKeepAwake()
+  return keepAwake
 })
 ipcMain.handle('app:quit', () => {
   allowClose = true
@@ -249,6 +283,7 @@ app.whenReady().then(() => {
   if (!existsSync(paths.home)) mkdirSync(paths.home, { recursive: true })
   registerAppProtocol()
   hardenSession()
+  applyKeepAwake()
   createWindow()
   void bootSequence()
 })

@@ -443,12 +443,14 @@ function FaceTab({ s, update }: { s: Settings; update: Update }) {
 
 function SystemTab({ api }: { api: AdminApi }) {
   const [kiosk, setKiosk] = useState<boolean | null>(null)
+  const [keepAwake, setKeepAwake] = useState<boolean | null>(null)
   const [pin, setPin] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const bridge = window.officeCompanion
 
   useEffect(() => {
     void bridge?.app.getKiosk().then(setKiosk)
+    void bridge?.app.getKeepAwake().then(setKeepAwake)
   }, [bridge])
 
   const changePin = async () => {
@@ -468,6 +470,13 @@ function SystemTab({ api }: { api: AdminApi }) {
           label="Kiosk mode: full screen and always on top"
           checked={kiosk}
           onChange={(v) => void bridge?.app.setKiosk(v).then(setKiosk)}
+        />
+      )}
+      {keepAwake !== null && (
+        <Check
+          label="Keep this computer awake: no display sleep, standby or screen lock while the app runs"
+          checked={keepAwake}
+          onChange={(v) => void bridge?.app.setKeepAwake(v).then(setKeepAwake)}
         />
       )}
       <Field label="New admin PIN" hint="4–12 digits">

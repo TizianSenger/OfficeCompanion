@@ -29,6 +29,8 @@ const api = {
     restart: (): Promise<void> => ipcRenderer.invoke('app:restart'),
     getKiosk: (): Promise<boolean> => ipcRenderer.invoke('app:getKiosk'),
     setKiosk: (on: boolean): Promise<boolean> => ipcRenderer.invoke('app:setKiosk', on),
+    getKeepAwake: (): Promise<boolean> => ipcRenderer.invoke('app:getKeepAwake'),
+    setKeepAwake: (on: boolean): Promise<boolean> => ipcRenderer.invoke('app:setKeepAwake', on),
     quit: (): Promise<void> => ipcRenderer.invoke('app:quit')
   }
 }
