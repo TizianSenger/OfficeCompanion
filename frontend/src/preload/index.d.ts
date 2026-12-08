@@ -25,6 +25,9 @@ declare global {
         setKeepAwake: (on: boolean) => Promise<boolean>
         quit: () => Promise<void>
       }
+      web: {
+        fetch: (url: string) => Promise<{ status: number; body: string | null; error: string | null }>
+      }
     }
   }
 }

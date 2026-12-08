@@ -19,7 +19,8 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
         @JsonSubTypes.Type(value = ClientMessage.EnrollmentCancel.class, name = "enrollment_cancel"),
         @JsonSubTypes.Type(value = ClientMessage.MyDataRequest.class, name = "my_data_request"),
         @JsonSubTypes.Type(value = ClientMessage.DeleteMyMemory.class, name = "delete_my_memory"),
-        @JsonSubTypes.Type(value = ClientMessage.ForgetMe.class, name = "forget_me")
+        @JsonSubTypes.Type(value = ClientMessage.ForgetMe.class, name = "forget_me"),
+        @JsonSubTypes.Type(value = ClientMessage.WebFetchResult.class, name = "web_fetch_result")
 })
 public sealed interface ClientMessage {
 
@@ -76,5 +77,9 @@ public sealed interface ClientMessage {
 
     /** Taste "Vergiss mich" – startet dieselbe Rückfrage wie der Sprachbefehl. */
     record ForgetMe() implements ClientMessage {
+    }
+
+    /** Antwort der App auf {@code web_fetch}: HTTP-Status und Text, oder ein Fehler. */
+    record WebFetchResult(String id, int status, String body, String error) implements ClientMessage {
     }
 }

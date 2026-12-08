@@ -662,28 +662,6 @@ body,
   opacity: 0.45;
 }
 
-.input-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.input-row input {
-  flex: 1;
-  padding: 10px 12px;
-  font-size: 14px;
-  color: var(--text);
-  background: rgba(4, 6, 20, 0.7);
-  border: 1px solid var(--line);
-  outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.input-row input:focus {
-  border-color: var(--cyan);
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
-}
-
 /* ---- Knöpfe ---------------------------------------------------------------------- */
 
 .neon-button {
@@ -935,13 +913,13 @@ body,
   background: rgba(10, 12, 32, 0.6);
   border: 1px solid var(--line);
   cursor: pointer;
-  transition: color 0.2s, border-color 0.2s, transform 0.4s;
+  transition: color 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
 
 .icon-button:hover {
   color: var(--cyan);
   border-color: var(--cyan);
-  transform: rotate(60deg);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
 }
 
 .chip-button.accent {
@@ -1463,7 +1441,6 @@ canvas.face-overlay {
 .icon-button.power:hover {
   color: var(--danger);
   border-color: var(--danger);
-  transform: none;
   box-shadow: 0 0 12px rgba(255, 61, 127, 0.5);
 }
 
@@ -1522,4 +1499,23 @@ canvas.face-overlay {
     flex-wrap: wrap;
     padding: 10px 18px;
   }
+}
+
+.weather-report {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.camera-select {
+  max-width: 180px;
+  padding: 3px 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  background: rgba(4, 6, 20, 0.8);
+  border: 1px solid var(--line);
 }

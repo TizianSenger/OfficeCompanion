@@ -23,7 +23,8 @@ App-Fenster). Danach startet die App in Sekunden – im Vollbild und immer im Vo
 | Whisper-Modell large-v3-turbo | Hugging Face | `runtime\models\whisper\` |
 | Piper (eigene Python-Umgebung über uv; nutzt vorhandenes Python 3.12, falls installiert) | GitHub astral-sh/uv, PyPI | `runtime\tools\` |
 | Stimme en_US-lessac-high | Hugging Face rhasspy/piper-voices | `runtime\models\piper\` |
-| Gesichtsmodelle SCRFD + ArcFace + 106-Punkte-Landmarken (InsightFace buffalo_l) | GitHub deepinsight/insightface | `runtime\models\face\` |
+| Gesichtsmodelle SCRFD + ArcFace (InsightFace buffalo_l) | GitHub deepinsight/insightface | `runtime\models\face\` |
+| Gesichtsnetz MediaPipe Face Mesh V2 (478 Punkte, Apache-2.0) | Hugging Face fernandotonon/QtMeshEditor-facemesh-onnx | `runtime\models\face\` |
 | Ollama selbst (nur falls nicht installiert) | GitHub ollama | Ollama |
 
 Jeder Download wird gegen seine SHA-256-Prüfsumme geprüft. **Sprachmodelle werden nie automatisch
@@ -49,7 +50,12 @@ Sprachmodelle (LLM) sind nie enthalten. Daten liegen in `%LOCALAPPDATA%\OfficeCo
 | **„What do you know about me?“** (Taste „My data“) | Liest alles Gespeicherte vor und zeigt es an; einzelne Erinnerungen lassen sich löschen |
 | **„Forget me“** | Rückfrage, dann werden Profil, Gesichtsvektoren, Erinnerungen, Gespräche und Einwilligung gelöscht |
 | „Remember that …“ | Das Modell speichert den Fakt (`merke_dir`); im Verlauf erscheint „Remembered: …“ |
+| „What's the weather like?“, „Do I need an umbrella in Paris tomorrow?“ | Wetter-Werkzeug (`get_weather`, Open-Meteo): jetzt, heute und die nächsten zwei Tage; ohne Ortsangabe der Standardort aus den Einstellungen |
 | **⏻** oben rechts | App beenden (mit Rückfrage) |
+
+Bedient wird per Sprache – eine Tastatur ist nicht nötig. Der Verlauf zeigt die Antwort Wort für Wort,
+während sie entsteht. Ohne Kamera läuft alles weiter per Sprache; sind mehrere Kameras angeschlossen,
+lässt sich oben im Kamerabild eine auswählen (wird gemerkt; eine neu eingesteckte Kamera startet von selbst).
 
 Gäste werden begrüßt und können ganz normal reden – über sie wird nichts gespeichert. Geht eine
 Person aus dem Bild (6 s) oder ist 60 s Stille, endet das Gespräch; bei bekannten Personen wird es
@@ -103,6 +109,7 @@ Beim ersten Öffnen wird eine Admin-PIN festgelegt (4–12 Ziffern, nach 5 Fehlv
 - **Speech:** Spracherkennung (Englisch oder automatisch), Whisper-Modell, Piper-/Kokoro-Stimme (alles Auswahllisten), Tempo
 - **Assistent:** Name, Systemprompt, Gesprächsende nach Stille, Gastbegrüßung
 - **Gesichtserkennung:** an/aus, Erkennungsschwelle, Mindestgröße, „gegangen nach“
+- **Weather:** Wetter-Werkzeug an/aus, Standardort (z. B. „Hamburg, Germany“) mit Prüfen-Taste
 - **Gedächtnis:** alle eingewilligten Personen – Einwilligung, Erinnerungen ansehen, Notizen
   hinzufügen, Erinnerungen löschen, Name/Rolle ändern, Person vollständig löschen
 - **System:** Kiosk-Modus an/aus, PIN ändern, neu starten, App beenden
@@ -112,9 +119,13 @@ Modelle oder Stimmen herunter. Im Kiosk-Modus lässt sich die App nur über **Sy
 
 ## Datenschutz
 
-- Keine Verbindungen nach außen: Das Backend lauscht nur auf 127.0.0.1, die App blockiert jede
-  nicht-lokale Anfrage, alle Dienst-Adressen müssen auf diesem Rechner liegen. Die REST-API nimmt nur
-  Anfragen der eigenen App an (Origin-Prüfung).
+- Keine Verbindungen nach außen (mit einer Ausnahme, s. u.): Das Backend lauscht nur auf 127.0.0.1, die
+  App blockiert jede nicht-lokale Anfrage, alle Dienst-Adressen müssen auf diesem Rechner liegen. Die
+  REST-API nimmt nur Anfragen der eigenen App an (Origin-Prüfung).
+- **Ausnahme Wetter:** Fragt jemand nach dem Wetter, holt die App es bei Open-Meteo
+  (`api.open-meteo.com`, `geocoding-api.open-meteo.com` – nur diese beiden Adressen, nur https). Übertragen
+  wird nur der Ortsname bzw. dessen Koordinaten, nie etwas über die Person. Die Abfrage läuft über das
+  Netzwerk der App (Windows-Proxy samt Anmeldung). Abschaltbar unter Einstellungen → Weather.
 - Bilder und Audio werden nie gespeichert oder geloggt; Audio wird nach der Transkription verworfen.
 - Die Datenbank ist mit SQLCipher verschlüsselt. Der Schlüssel liegt mit Windows-Schutz (DPAPI) in
   `data\db.key.enc` – nur dieses Windows-Konto auf diesem Rechner kann ihn lesen.
@@ -122,7 +133,8 @@ Modelle oder Stimmen herunter. Im Kiosk-Modus lässt sich die App nur über **Sy
   des Hinweistexts). Keine Anwesenheits- oder Leistungsstatistiken.
 - **Ollama** selbst sucht in seiner Standardeinstellung nach Updates (eine Verbindung außerhalb dieser
   App). Wer das nicht möchte: in den Ollama-Einstellungen automatische Updates abschalten oder den
-  Rechner ohne Internetzugang betreiben – OfficeCompanion braucht nach der Einrichtung kein Internet.
+  Rechner ohne Internetzugang betreiben – OfficeCompanion braucht nach der Einrichtung kein Internet
+  (außer für das Wetter).
 - **Lizenz:** Die InsightFace-Modelle (buffalo_l) sind laut InsightFace nur für nicht-kommerzielle
   Forschung freigegeben. Für den Einsatz im Unternehmen bitte prüfen bzw. eine Lizenz anfragen.
 

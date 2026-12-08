@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { AdminApi, type Settings, type TestResult } from './api'
+import { AdminApi, type Settings, type TestResult, type WeatherTestResult } from './api'
 import { MemoryAdmin } from './MemoryAdmin'
 
-type Tab = 'llm' | 'speech' | 'assistant' | 'face' | 'memory' | 'system'
+type Tab = 'llm' | 'speech' | 'assistant' | 'face' | 'weather' | 'memory' | 'system'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'llm', label: 'Language model' },
   { id: 'speech', label: 'Speech' },
   { id: 'assistant', label: 'Assistant' },
   { id: 'face', label: 'Face recognition' },
+  { id: 'weather', label: 'Weather' },
   { id: 'memory', label: 'Memory' },
   { id: 'system', label: 'System' }
 ]
@@ -203,6 +204,7 @@ function SettingsTabs({ api, onLoggedOut }: { api: AdminApi; onLoggedOut: () => 
         {settings && tab === 'speech' && <SpeechTab s={settings} update={update} />}
         {settings && tab === 'assistant' && <AssistantTab s={settings} update={update} />}
         {settings && tab === 'face' && <FaceTab s={settings} update={update} />}
+        {settings && tab === 'weather' && <WeatherTab api={api} s={settings} update={update} />}
         {tab === 'memory' && <MemoryAdmin api={api} />}
         {tab === 'system' && <SystemTab api={api} />}
 
@@ -437,6 +439,55 @@ function FaceTab({ s, update }: { s: Settings; update: Update }) {
           onChange={(e) => update('face', { leaveTimeoutSeconds: num(e.target.value) })}
         />
       </Field>
+    </div>
+  )
+}
+
+function WeatherTab({ api, s, update }: { api: AdminApi; s: Settings; update: Update }) {
+  const [test, setTest] = useState<WeatherTestResult | null>(null)
+  const [testing, setTesting] = useState(false)
+  const runTest = async () => {
+    setTesting(true)
+    try {
+      setTest(await api.testWeather(s.weather.location))
+    } catch (e) {
+      setTest({ ok: false, place: null, report: (e as Error).message })
+    } finally {
+      setTesting(false)
+    }
+  }
+  return (
+    <div className="form-grid">
+      <Check
+        label="Weather tool enabled (the assistant can look up the weather)"
+        checked={s.weather.enabled}
+        onChange={(v) => update('weather', { enabled: v })}
+      />
+      <Field
+        label="Default location"
+        hint="Used when nobody names a place, e.g. 'Hamburg, Germany'. Only the place name is sent to Open-Meteo – never anything about a person."
+      >
+        <div className="inline">
+          <input
+            value={s.weather.location}
+            maxLength={80}
+            placeholder="e.g. Hamburg, Germany"
+            onChange={(e) => {
+              update('weather', { location: e.target.value })
+              setTest(null)
+            }}
+          />
+          <button className="chip-button" onClick={() => void runTest()} disabled={testing || !s.weather.location.trim()}>
+            {testing ? 'Checking …' : 'Check location'}
+          </button>
+        </div>
+      </Field>
+      {test && (
+        <div className={test.ok ? 'form-ok' : 'form-error'}>
+          {test.ok ? <strong>Found: {test.place}</strong> : test.report}
+          {test.ok && <pre className="weather-report">{test.report}</pre>}
+        </div>
+      )}
     </div>
   )
 }

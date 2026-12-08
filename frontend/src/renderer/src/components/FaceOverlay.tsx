@@ -52,40 +52,52 @@ function videoMapping(canvas: HTMLCanvasElement, W: number, H: number): Mapping 
 }
 
 /*
- * Feste anatomische Punkte des 106-Punkte-Modells (InsightFace 2d106det). Jeder Index bezeichnet in
- * jedem Bild dieselbe Stelle im Gesicht – das Modell misst sie, nichts wird geschätzt.
- * "A"/"B" = linke/rechte Gesichtshälfte im Kamerabild.
+ * Feste anatomische Punkte von MediaPipe Face Mesh (478 Punkte). Jeder Index bezeichnet in jedem Bild
+ * dieselbe Stelle im Gesicht – das Modell misst sie, nichts wird geschätzt. 0–467 Gesicht, 468–477 Iris.
  */
+const MESH_POINTS = 468
 const FEATURE_LINES: { closed?: boolean; idx: number[] }[] = [
-  // Kinn- und Kieferlinie (Schläfe → Kinn → Schläfe)
-  { idx: [1, 9, 10, 11, 12, 13, 14, 15, 16, 2, 3, 4, 5, 6, 7, 8, 0, 24, 23, 22, 21, 20, 19, 18, 32, 31, 30, 29, 28, 27, 26, 25, 17] },
-  { closed: true, idx: [35, 36, 33, 37, 39, 42, 40, 41] }, // Auge A
-  { closed: true, idx: [89, 90, 87, 91, 93, 96, 94, 95] }, // Auge B
-  { idx: [43, 48, 49, 51, 50] }, // Braue A
-  { idx: [102, 103, 104, 105, 101] }, // Braue B
-  { idx: [72, 73, 74, 86] }, // Nasenrücken: Nasenwurzel → Nasenspitze
-  { idx: [78, 79, 80, 85, 84, 83] }, // Nasenflügel
-  { closed: true, idx: [52, 64, 63, 71, 67, 68, 61, 58, 59, 53, 56, 55] } // Lippen
+  // Gesichtsumriss: Stirn → Schläfe → Kinn → Schläfe → Stirn
+  {
+    closed: true,
+    idx: [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150,
+      136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109]
+  },
+  { closed: true, idx: [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246] }, // Auge
+  { closed: true, idx: [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466] }, // Auge
+  { idx: [70, 63, 105, 66, 107] }, // Braue oben
+  { idx: [46, 53, 52, 65, 55] }, // Braue unten
+  { idx: [300, 293, 334, 296, 336] },
+  { idx: [276, 283, 282, 295, 285] },
+  { idx: [10, 151, 9, 8, 168, 6, 197, 195, 5, 4, 1] }, // Mittellinie Stirn → Nasenwurzel → Nasenspitze
+  { idx: [98, 97, 2, 326, 327] }, // Nasenunterkante
+  { idx: [129, 98] }, // Nasenflügel
+  { idx: [358, 327] },
+  { closed: true, idx: [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185] }, // Lippen außen
+  { closed: true, idx: [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191] }, // Lippen innen
+  { closed: true, idx: [469, 470, 471, 472] }, // Iris
+  { closed: true, idx: [474, 475, 476, 477] }
 ]
 
 const KEY_POINTS: { i: number; label: string }[] = [
-  { i: 38, label: 'PUPIL' },
-  { i: 92, label: 'PUPIL' },
-  { i: 35, label: 'EYE CORNER' },
-  { i: 39, label: 'EYE CORNER' },
-  { i: 89, label: 'EYE CORNER' },
-  { i: 93, label: 'EYE CORNER' },
-  { i: 72, label: 'NOSE ROOT' },
-  { i: 86, label: 'NOSE TIP' },
-  { i: 78, label: 'NOSTRIL' },
-  { i: 83, label: 'NOSTRIL' },
-  { i: 52, label: 'MOUTH CORNER' },
+  { i: 10, label: 'FOREHEAD' },
+  { i: 468, label: 'PUPIL' },
+  { i: 473, label: 'PUPIL' },
+  { i: 33, label: 'EYE CORNER' },
+  { i: 133, label: 'EYE CORNER' },
+  { i: 362, label: 'EYE CORNER' },
+  { i: 263, label: 'EYE CORNER' },
+  { i: 168, label: 'NOSE ROOT' },
+  { i: 1, label: 'NOSE TIP' },
+  { i: 98, label: 'NOSTRIL' },
+  { i: 327, label: 'NOSTRIL' },
   { i: 61, label: 'MOUTH CORNER' },
-  { i: 0, label: 'CHIN' }
+  { i: 291, label: 'MOUTH CORNER' },
+  { i: 152, label: 'CHIN' }
 ]
 
 /**
- * HUD über dem Kamerabild für jedes erkannte Gesicht: ein Netz aus 106 Gesichtspunkten (plus Stirn),
+ * HUD über dem Kamerabild für jedes erkannte Gesicht: ein Netz aus 478 gemessenen Gesichtspunkten (Stirn bis Kinn, Iris),
  * das sich mit dem Gesicht bewegt, leuchtende Knoten, Abtastlinie, Eckwinkel und Beschriftung.
  * Ohne Landmarkenmodell nur die 5 Punkte des Detektors. Zwischen den Auswertungen wird weich
  * interpoliert (60 fps). Das Video ist gespiegelt dargestellt – daher werden alle x-Koordinaten gespiegelt.
@@ -181,12 +193,12 @@ function follow(cur: number[], target: number[], k: number) {
 }
 
 /**
- * Die 106 gemessenen Gesichtspunkte in Canvas-Pixeln (gespiegelt). Es werden bewusst keine Punkte
+ * Die gemessenen Gesichtspunkte in Canvas-Pixeln (gespiegelt). Es werden bewusst keine Punkte
  * hinzugeschätzt (z. B. Stirn) – angezeigt wird nur, was das Modell im aktuellen Bild gefunden hat.
  */
 function meshPoints(t: Animated, M: Mapping): number[] | null {
   const m = t.mesh
-  if (m.length < 212) return null
+  if (m.length < MESH_POINTS * 2) return null
   const pts: number[] = new Array(m.length)
   for (let i = 0; i < m.length; i += 2) {
     pts[i] = M.x(m[i])
@@ -199,14 +211,15 @@ function buildTopology(t: Animated, M: Mapping): Topology | null {
   const pts = meshPoints(t, M)
   if (!pts) return null
   const faceW = t.w * M.sw
-  const tris = delaunay(pts)
+  // Netz nur über die Gesichtspunkte; die Iris wird als eigener Ring gezeichnet
+  const tris = delaunay(pts.slice(0, MESH_POINTS * 2))
   const seen = new Set<number>()
   const edges: number[] = []
   const n = pts.length / 2
   const dist = (a: number, b: number) => Math.hypot(pts[2 * a] - pts[2 * b], pts[2 * a + 1] - pts[2 * b + 1])
   for (const [a, b, c] of tris) {
     // lange, dünne Randdreiecke weglassen
-    if (dist(a, b) > faceW * 0.42 || dist(b, c) > faceW * 0.42 || dist(c, a) > faceW * 0.42) continue
+    if (dist(a, b) > faceW * 0.3 || dist(b, c) > faceW * 0.3 || dist(c, a) > faceW * 0.3) continue
     for (const [u, v] of [
       [a, b],
       [b, c],
@@ -300,7 +313,7 @@ function draw(ctx: CanvasRenderingContext2D, t: Animated, M: Mapping, time: numb
 }
 
 /**
- * Drahtgitter über die 106 gemessenen Punkte, darüber die Merkmalslinien (Augen, Brauen, Nase, Lippen,
+ * Drahtgitter über die gemessenen Punkte, darüber die Merkmalslinien (Augen, Brauen, Nase, Lippen,
  * Kieferlinie) und die anatomischen Schlüsselpunkte. Die Abtastlinie lässt überstrichene Knoten aufleuchten.
  */
 function drawMesh(
@@ -354,7 +367,7 @@ function drawMesh(
     const seed = topo.seeds[i]
     const twinkle = 0.5 + 0.5 * Math.sin(time * (1.5 + seed * 2) + seed * 40)
     const scan = Math.exp(-(((py - scanY) / band) ** 2))
-    const glow = Math.min(1, (seed > 0.82 ? 0.55 * twinkle : 0) + scan * 0.9)
+    const glow = Math.min(1, (seed > 0.92 ? 0.55 * twinkle : 0) + scan * 0.9)
     if (glow > 0.08) {
       const r = 3 + glow * 6
       const g = ctx.createRadialGradient(px, py, 0, px, py, r)

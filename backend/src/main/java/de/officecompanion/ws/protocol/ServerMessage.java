@@ -25,7 +25,8 @@ import java.util.List;
         @JsonSubTypes.Type(value = ServerMessage.Enrollment.class, name = "enrollment"),
         @JsonSubTypes.Type(value = ServerMessage.MyData.class, name = "my_data"),
         @JsonSubTypes.Type(value = ServerMessage.Notice.class, name = "notice"),
-        @JsonSubTypes.Type(value = ServerMessage.Error.class, name = "error")
+        @JsonSubTypes.Type(value = ServerMessage.Error.class, name = "error"),
+        @JsonSubTypes.Type(value = ServerMessage.WebFetch.class, name = "web_fetch")
 })
 public sealed interface ServerMessage {
 
@@ -111,5 +112,9 @@ public sealed interface ServerMessage {
     }
 
     record Error(String message) implements ServerMessage {
+    }
+
+    /** Auftrag an die App: diese Adresse abrufen (über das Netzwerk von Electron, das den Firmen-Proxy kann). */
+    record WebFetch(String id, String url) implements ServerMessage {
     }
 }

@@ -3,6 +3,7 @@ package de.officecompanion.api;
 import de.officecompanion.db.PersonRepository;
 import de.officecompanion.face.DbKnownFaces;
 import de.officecompanion.memory.MemoryService;
+import de.officecompanion.weather.WeatherService;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,12 @@ public class AdminController {
     public record TestRequest(String provider, String baseUrl, String apiKey) {
     }
 
+    public record WeatherTestRequest(String location) {
+    }
+
+    public record WeatherTestResult(boolean ok, String place, String report) {
+    }
+
     public record PersonDetail(PersonRepository.Person person, List<PersonRepository.Consent> consents, int faceVectors,
                                List<MemoryView> memories, List<PersonRepository.Conversation> conversations) {
     }
@@ -60,8 +67,11 @@ public class AdminController {
     private final DbKnownFaces knownFaces;
     private final ApplicationEventPublisher events;
 
+    private final WeatherService weather;
+
     public AdminController(AdminAuth auth, SettingsService settings, PersonRepository persons, MemoryService memory,
-                           DbKnownFaces knownFaces, ApplicationEventPublisher events) {
+                           DbKnownFaces knownFaces, ApplicationEventPublisher events, WeatherService weather) {
+        this.weather = weather;
         this.auth = auth;
         this.settings = settings;
         this.persons = persons;
@@ -119,6 +129,22 @@ public class AdminController {
                                               @RequestBody TestRequest req) {
         auth.require(token);
         return settings.testLlm(req.provider(), req.baseUrl(), req.apiKey());
+    }
+
+    /** Findet den Ort und holt das aktuelle Wetter – zum Prüfen des Standorts in den Einstellungen. */
+    @PostMapping("/settings/test-weather")
+    public WeatherTestResult testWeather(@RequestHeader(value = TOKEN, required = false) String token,
+                                         @RequestBody WeatherTestRequest req) {
+        auth.require(token);
+        try {
+            var place = weather.resolve(req.location());
+            return new WeatherTestResult(true, place.label(), weather.report(req.location()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new WeatherTestResult(false, null, "Cancelled");
+        } catch (Exception e) {
+            return new WeatherTestResult(false, null, e.getMessage());
+        }
     }
 
     // ---- Personen und Gedächtnis -------------------------------------------------------------

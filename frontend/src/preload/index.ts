@@ -32,6 +32,11 @@ const api = {
     getKeepAwake: (): Promise<boolean> => ipcRenderer.invoke('app:getKeepAwake'),
     setKeepAwake: (on: boolean): Promise<boolean> => ipcRenderer.invoke('app:setKeepAwake', on),
     quit: (): Promise<void> => ipcRenderer.invoke('app:quit')
+  },
+  web: {
+    /** Nur Open-Meteo (Wetter-Werkzeug); der Hauptprozess prüft die Adresse. */
+    fetch: (url: string): Promise<{ status: number; body: string | null; error: string | null }> =>
+      ipcRenderer.invoke('web:fetch', url)
   }
 }
 

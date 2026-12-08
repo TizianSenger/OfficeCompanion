@@ -140,6 +140,17 @@ export function useAssistant() {
         case 'my_data':
           setMyData(msg)
           break
+        case 'web_fetch': {
+          // Wetter-Werkzeug: Abfrage über den Hauptprozess (dessen Netzwerk kann den Firmen-Proxy)
+          const { id, url } = msg
+          const web = window.officeCompanion?.web
+          const done = (r: { status: number; body: string | null; error: string | null }) =>
+            client.send({ type: 'web_fetch_result', id, ...r })
+          if (!web) done({ status: 0, body: null, error: 'Not available outside the app' })
+          else
+            web.fetch(url).then(done, (e: unknown) => done({ status: 0, body: null, error: String(e) }))
+          break
+        }
         case 'notice':
           setChat((c) => [...c, { id: nextId(), role: 'notice', text: msg.text }])
           break

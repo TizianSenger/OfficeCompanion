@@ -1,4 +1,4 @@
-import type { CameraState } from '../camera/useCamera'
+import type { CameraDevice, CameraState } from '../camera/useCamera'
 import type { PresenceInfo } from '../useAssistant'
 import type { FaceBox } from '../ws/protocol'
 import { FaceOverlay } from './FaceOverlay'
@@ -16,11 +16,15 @@ interface Props {
   onEnroll: () => void
   onMyData: () => void
   enrolling: boolean
+  devices: CameraDevice[]
+  activeId: string | null
+  onSelectDevice: (id: string) => void
 }
 
 /** Live camera image (mirrored) with a HUD around detected faces. */
 export function CameraPanel(props: Props) {
   const { attachVideo, state, error, enabled, setEnabled, faces, faceMs, fps, presence, onEnroll, onMyData, enrolling } = props
+  const { devices, activeId, onSelectDevice } = props
   const on = state === 'on'
   return (
     <section className="panel camera-panel">
@@ -28,6 +32,20 @@ export function CameraPanel(props: Props) {
         <h2>Camera</h2>
         <div className="panel-tools">
           {on && <span className="live-badge">● LIVE</span>}
+          {enabled && devices.length > 1 && (
+            <select
+              className="camera-select"
+              title="Camera"
+              value={activeId ?? ''}
+              onChange={(e) => onSelectDevice(e.target.value)}
+            >
+              {devices.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          )}
           <button className="chip-button" onClick={() => setEnabled(!enabled)}>
             {enabled ? 'Turn off' : 'Turn on'}
           </button>
@@ -41,7 +59,8 @@ export function CameraPanel(props: Props) {
           <div className="camera-placeholder">
             {state === 'starting' && 'Starting camera …'}
             {state === 'off' && 'Camera off'}
-            {state === 'error' && `Camera not available: ${error ?? ''}`}
+            {state === 'none' && 'No camera connected – talk to me anyway. The camera starts as soon as one is plugged in.'}
+            {state === 'error' && `Camera not available: ${error ?? ''} – trying again …`}
           </div>
         )}
       </div>

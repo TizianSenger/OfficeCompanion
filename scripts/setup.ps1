@@ -286,12 +286,10 @@ if ((Test-Path $voiceFile) -and (Test-Path "$voiceFile.json")) {
 # ---- Face recognition: SCRFD + ArcFace (InsightFace buffalo_l) ------------------------------------
 Write-Step 'Face recognition: SCRFD + ArcFace'
 $faceDir = Join-Path $models 'face'
-# Aus dem Archiv werden Detektor, Merkmalsmodell und 106-Punkte-Landmarken (Gesichtsnetz in der Anzeige)
-# gebraucht (keine Alters-/Geschlechtsschätzung).
+# Aus dem Archiv werden nur Detektor und Merkmalsmodell gebraucht (keine Alters-/Geschlechtsschätzung).
 $faceModels = [ordered]@{
     'det_10g.onnx'   = '5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91'
     'w600k_r50.onnx' = '4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43'
-    '2d106det.onnx'  = 'f001b856447c413801ef5c42091ed0cd516fcd21f2d6b79635b1e733a7109dbf'
 }
 $missing = @($faceModels.Keys | Where-Object { -not (Test-Path (Join-Path $faceDir $_)) })
 if (-not $missing) {
@@ -311,6 +309,11 @@ if (-not $missing) {
     Remove-Item $zip -Force
     Write-Ok 'Face models installed'
 }
+# Gesichtsnetz in der Anzeige: Google MediaPipe Face Mesh V2 als ONNX (Apache-2.0), 478 Punkte inkl. Stirn.
+Remove-Item (Join-Path $faceDir '2d106det.onnx') -ErrorAction SilentlyContinue   # Vorgänger, nicht mehr gebraucht
+Save-CheckedDownload -Url 'https://huggingface.co/fernandotonon/QtMeshEditor-facemesh-onnx/resolve/main/face_landmarks.onnx' `
+    -File (Join-Path $faceDir 'face_landmarks.onnx') -Sha256 'd16e5a55e6a480284d468ee32469692464049518c311662ab3956681de31e3e9' `
+    -Size 4920979 -What 'Face mesh model (MediaPipe)'
 
 # ---- LLM: Ollama ---------------------------------------------------------------------------------
 $provider = "$(Get-Setting $config $defaults 'llm.provider')"

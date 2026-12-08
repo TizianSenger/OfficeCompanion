@@ -7,6 +7,7 @@ import { resolvePaths } from './paths'
 import { databaseKey } from './secrets'
 import { runSetup } from './setup'
 import { migrateConfigToEnglish } from './configMigration'
+import { relayFetch } from './webRelay'
 
 const DEV_URL = process.env['ELECTRON_RENDERER_URL']
 const APP_ORIGIN = 'app://officecompanion'
@@ -280,6 +281,8 @@ ipcMain.handle('app:setKeepAwake', async (_e, value: boolean) => {
   applyKeepAwake()
   return keepAwake
 })
+// Internetabfrage für das Wetter-Werkzeug (nur Open-Meteo, siehe webRelay.ts)
+ipcMain.handle('web:fetch', (_e, url: unknown) => relayFetch(String(url ?? '')))
 ipcMain.handle('app:quit', () => {
   allowClose = true
   app.quit()

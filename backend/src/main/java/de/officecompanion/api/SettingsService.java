@@ -47,7 +47,10 @@ public class SettingsService {
                        boolean greetGuests, String guestGreeting) {
     }
 
-    public record Settings(Llm llm, Memory memory, Speech speech, Assistant assistant, Face face) {
+    public record Weather(boolean enabled, String location) {
+    }
+
+    public record Settings(Llm llm, Memory memory, Speech speech, Assistant assistant, Face face, Weather weather) {
     }
 
     public record TestResult(boolean ok, String message, List<String> models) {
@@ -84,7 +87,8 @@ public class SettingsService {
                 new Assistant(props.assistant().name(), props.assistant().systemPrompt(),
                         (int) props.conversation().idleTimeout().toSeconds()),
                 new Face(f.enabled(), f.matchThreshold(), f.minFaceSize(), (int) f.leaveTimeout().toSeconds(),
-                        f.greetGuests(), f.guestGreeting()));
+                        f.greetGuests(), f.guestGreeting()),
+                new Weather(props.weather().enabled(), props.weather().location() == null ? "" : props.weather().location()));
     }
 
     /** Prüft und speichert die Einstellungen in config.json (andere Schlüssel bleiben erhalten). */
@@ -136,6 +140,10 @@ public class SettingsService {
         face.put("greet-guests", s.face().greetGuests());
         face.put("guest-greeting", s.face().guestGreeting().strip());
 
+        ObjectNode weather = obj(oc, "weather");
+        weather.put("enabled", s.weather().enabled());
+        weather.put("location", s.weather().location() == null ? "" : s.weather().location().strip());
+
         Files.createDirectories(file.getParent());
         Path tmp = file.resolveSibling("config.json.tmp");
         Files.writeString(tmp, mapper.writeValueAsString(root), StandardCharsets.UTF_8);
@@ -149,7 +157,8 @@ public class SettingsService {
 
     private static void validate(Settings s) {
         var errors = new ArrayList<String>();
-        if (s.llm() == null || s.memory() == null || s.speech() == null || s.assistant() == null || s.face() == null) {
+        if (s.llm() == null || s.memory() == null || s.speech() == null || s.assistant() == null || s.face() == null
+                || s.weather() == null) {
             throw bad("Incomplete settings.");
         }
         if (!PROVIDERS.contains(s.llm().provider())) {
@@ -204,6 +213,9 @@ public class SettingsService {
         }
         if (blank(s.face().guestGreeting())) {
             errors.add("The greeting must not be empty.");
+        }
+        if (s.weather().location() != null && s.weather().location().strip().length() > 80) {
+            errors.add("The weather location must be at most 80 characters.");
         }
         if (!errors.isEmpty()) {
             throw bad(String.join(" ", errors));

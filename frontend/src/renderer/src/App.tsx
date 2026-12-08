@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { SettingsView } from './admin/SettingsView'
 import { BootScreen, useBootStatus } from './BootScreen'
 import { AiCore, type CoreMode } from './components/AiCore'
@@ -80,7 +80,6 @@ function QuitDialog({ onCancel }: { onCancel: () => void }) {
 
 function Terminal() {
   const a = useAssistant()
-  const [input, setInput] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [quitOpen, setQuitOpen] = useState(false)
   const chatEnd = useRef<HTMLDivElement>(null)
@@ -88,14 +87,6 @@ function Terminal() {
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ behavior: 'smooth' })
   }, [a.chat])
-
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    const text = input.trim()
-    if (!text) return
-    a.sendText(text)
-    setInput('')
-  }
 
   const cameraOn = a.camera.state === 'on'
   const micOn = a.micState === 'on' && !a.micMuted
@@ -130,7 +121,7 @@ function Terminal() {
           </span>
           <span className={`indicator ${cameraOn ? 'camera-on' : 'off'}`}>
             <span className="dot" />
-            {cameraOn ? 'Camera active' : 'Camera off'}
+            {cameraOn ? 'Camera active' : a.camera.state === 'none' ? 'No camera' : 'Camera off'}
           </span>
           <span className={`indicator link ${a.connection}`}>
             <span className="dot" />
@@ -203,6 +194,9 @@ function Terminal() {
             onEnroll={a.startEnrollment}
             onMyData={a.requestMyData}
             enrolling={a.enrollment !== null}
+            devices={a.camera.devices}
+            activeId={a.camera.activeId}
+            onSelectDevice={a.camera.selectDevice}
           />
 
           <section className="panel chat-panel">
@@ -221,17 +215,6 @@ function Terminal() {
               ))}
               <div ref={chatEnd} />
             </div>
-            <form className="input-row" onSubmit={onSubmit}>
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Type a message …"
-                disabled={a.connection !== 'open'}
-              />
-              <button type="submit" className="neon-button" disabled={a.connection !== 'open' || !input.trim()}>
-                Send
-              </button>
-            </form>
           </section>
         </aside>
       </main>

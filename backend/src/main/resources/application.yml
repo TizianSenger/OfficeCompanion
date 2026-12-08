@@ -75,7 +75,7 @@ officecompanion:
     enabled: true
     detector-file: det_10g.onnx      # SCRFD (InsightFace buffalo_l)
     recognizer-file: w600k_r50.onnx  # ArcFace R50 (InsightFace buffalo_l)
-    landmark-file: 2d106det.onnx     # 106 Punkte für das Gesichtsnetz (optional)
+    landmark-file: face_landmarks.onnx  # MediaPipe Face Mesh V2, 478 Punkte für das Gesichtsnetz (optional)
     detector-size: 480               # 480 statt 320: findet auch kleinere Gesichter (Personen weiter hinten)
     detection-threshold: 0.5
     match-threshold: 0.40
@@ -87,6 +87,10 @@ officecompanion:
     guest-greeting: Hello! Nice to see you. How can I help you?
     greet-cooldown: 2m
     threads: 0                       # 0 = automatisch
+
+  weather:
+    enabled: true
+    location: ""                     # Standardort, z. B. "Hamburg, Germany" (Einstellungen > Weather)
 
   memory:
     embedding-model: bge-m3

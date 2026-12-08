@@ -32,6 +32,7 @@ public final class VisionSession implements AutoCloseable, FaceCapture {
     }
 
     private static final Logger log = LoggerFactory.getLogger(VisionSession.class);
+    private static final int MAX_MESH_FACES = 3;
 
     private final FaceService faces;
     private final Listener listener;
@@ -125,11 +126,13 @@ public final class VisionSession implements AutoCloseable, FaceCapture {
         long tIdentify = System.nanoTime();
 
         var boxes = new ArrayList<ServerMessage.FaceBox>(tracks.size());
+        int meshes = 0;
         for (FaceTracker.Track t : tracks) {
             float[] b = t.box();
             float[] lm = relative(t.landmarks(), image);
-            // Gesichtsnetz (106 Punkte) für jedes Gesicht im Bild – nur für die Anzeige, wird nicht gespeichert.
-            float[] mesh = relative(faces.mesh(image, b), image);
+            // Gesichtsnetz (478 Punkte) für jedes Gesicht im Bild – nur für die Anzeige, wird nicht gespeichert.
+            // Netz nur für die größten Gesichter (Liste ist nach Größe sortiert) – hält die Rechenzeit begrenzt.
+            float[] mesh = meshes++ < MAX_MESH_FACES ? relative(faces.mesh(image, b, t.landmarks()), image) : null;
             boxes.add(new ServerMessage.FaceBox(t.id(),
                     clamp(b[0] / image.width()), clamp(b[1] / image.height()),
                     clamp((b[2] - b[0]) / image.width()), clamp((b[3] - b[1]) / image.height()),

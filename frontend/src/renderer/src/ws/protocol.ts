@@ -28,6 +28,7 @@ export type ClientMessage =
   | { type: 'my_data_request' }
   | { type: 'delete_my_memory'; id: number }
   | { type: 'forget_me' }
+  | { type: 'web_fetch_result'; id: string; status: number; body: string | null; error: string | null }
 
 export type ServerMessage =
   | { type: 'welcome'; sessionId: string; serverVersion: string }
@@ -52,6 +53,8 @@ export type ServerMessage =
   | MyDataMessage
   | { type: 'notice'; text: string }
   | { type: 'error'; message: string }
+  /** Internetabfrage für das Wetter-Werkzeug – die App holt sie über ihr Netzwerk (Firmen-Proxy). */
+  | { type: 'web_fetch'; id: string; url: string }
 
 export type EnrollmentStage = 'consent' | 'name' | 'confirm_name' | 'role' | 'capture' | 'done' | 'aborted'
 

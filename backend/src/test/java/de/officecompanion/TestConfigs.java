@@ -44,6 +44,6 @@ public final class TestConfigs {
     public static OfficeCompanionProperties props(String home) {
         return new OfficeCompanionProperties(home, llm(URI.create("http://127.0.0.1:1"), "ollama"),
                 stt(URI.create("http://127.0.0.1:1")), null, conversation(Duration.ofMinutes(1)), assistant(), face(),
-                memory());
+                memory(), new OfficeCompanionProperties.Weather(true, ""));
     }
 }

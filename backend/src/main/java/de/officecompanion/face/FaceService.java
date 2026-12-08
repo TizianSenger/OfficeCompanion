@@ -30,7 +30,7 @@ public class FaceService {
     private final KnownFaces knownFaces;
     private volatile ScrfdDetector detector;
     private volatile ArcFaceEmbedder embedder;
-    private volatile Landmark106Detector landmarks;
+    private volatile FaceMeshDetector landmarks;
 
     public FaceService(OfficeCompanionProperties props, ObjectProvider<KnownFaces> knownFaces) {
         this.props = props;
@@ -81,22 +81,22 @@ public class FaceService {
     }
 
     private String describe() {
-        return "SCRFD " + props.face().detectorSize() + " + ArcFace" + (landmarks != null ? " + 106 landmarks" : "") + " · CPU";
+        return "SCRFD " + props.face().detectorSize() + " + ArcFace" + (landmarks != null ? " + face mesh" : "") + " · CPU";
     }
 
     public List<DetectedFace> detect(RgbImage image) throws OrtException {
         return detector.detect(image);
     }
 
-    /** Das 106-Punkte-Modell ist optional: fehlt es, zeigt die Anzeige nur die 5 Punkte des Detektors. */
-    private Landmark106Detector loadLandmarks(OrtEnvironment env, OrtSession.SessionOptions options, Path dir) {
+    /** Das Gesichtsnetz-Modell ist optional: fehlt es, zeigt die Anzeige nur die 5 Punkte des Detektors. */
+    private FaceMeshDetector loadLandmarks(OrtEnvironment env, OrtSession.SessionOptions options, Path dir) {
         String file = props.face().landmarkFile();
         if (file == null || file.isBlank() || !Files.isRegularFile(dir.resolve(file))) {
             return null;
         }
         try {
-            var detector = new Landmark106Detector(env, env.createSession(dir.resolve(file).toString(), options));
-            detector.detect(new RgbImage(640, 480, new int[640 * 480]), new float[] {270, 170, 370, 310});
+            var detector = new FaceMeshDetector(env, env.createSession(dir.resolve(file).toString(), options));
+            detector.detect(new RgbImage(640, 480, new int[640 * 480]), new float[] {270, 170, 370, 310}, null);
             return detector;
         } catch (OrtException | RuntimeException e) {
             log.warn("Landmark model {} could not be loaded, showing 5 points only: {}", file, e.getMessage());
@@ -108,10 +108,10 @@ public class FaceService {
         return landmarks != null;
     }
 
-    /** 106 Gesichtspunkte (Bildkoordinaten) für die Anzeige, oder null ohne Landmarkenmodell. */
-    public float[] mesh(RgbImage image, float[] box) throws OrtException {
-        Landmark106Detector l = landmarks;
-        return l == null ? null : l.detect(image, box);
+    /** 478 Gesichtspunkte (Bildkoordinaten) für die Anzeige, oder null ohne Modell bzw. ohne Gesicht. */
+    public float[] mesh(RgbImage image, float[] box, float[] fivePoints) throws OrtException {
+        FaceMeshDetector l = landmarks;
+        return l == null ? null : l.detect(image, box, fivePoints);
     }
 
     /** Berechnet den Vektor, vergleicht ihn und verwirft ihn wieder. */

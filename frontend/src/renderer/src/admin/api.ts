@@ -32,6 +32,7 @@ export interface Settings {
     greetGuests: boolean
     guestGreeting: string
   }
+  weather: { enabled: boolean; location: string }
 }
 
 export interface PersonSummary {
@@ -57,6 +58,12 @@ export interface TestResult {
   ok: boolean
   message: string
   models: string[]
+}
+
+export interface WeatherTestResult {
+  ok: boolean
+  place: string | null
+  report: string
 }
 
 export class AdminApi {
@@ -111,6 +118,8 @@ export class AdminApi {
   changePin = (pin: string) => this.call<void>('PUT', '/pin', { pin })
   settings = () => this.call<Settings>('GET', '/settings')
   saveSettings = (s: Settings) => this.call<{ restartRequired: boolean }>('PUT', '/settings', s)
+  testWeather = (location: string) => this.call<WeatherTestResult>('POST', '/settings/test-weather', { location })
+
   testLlm = (provider: string, baseUrl: string, apiKey: string) =>
     this.call<TestResult>('POST', '/settings/test-llm', { provider, baseUrl, apiKey })
   persons = () => this.call<PersonSummary[]>('GET', '/persons')

@@ -11,6 +11,7 @@ import de.officecompanion.face.Identity;
 import de.officecompanion.face.VisionSession;
 import de.officecompanion.process.ServiceStatusChanged;
 import de.officecompanion.process.ServiceSupervisor;
+import de.officecompanion.weather.WebRelay;
 import de.officecompanion.ws.protocol.BinaryFrameType;
 import de.officecompanion.ws.protocol.ClientMessage;
 import de.officecompanion.ws.protocol.ServerMessage;
@@ -42,13 +43,16 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
     private final ConversationSessionFactory conversations;
     private final ServiceSupervisor supervisor;
     private final FaceService faces;
+    private final WebRelay relay;
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
 
-    private record Connection(WebSocketSession socket, ConversationSession conversation, VisionSession vision) {
+    private record Connection(WebSocketSession socket, ConversationSession conversation, VisionSession vision,
+                              WebRelay.Frontend relay) {
     }
 
     public TerminalWebSocketHandler(ObjectMapper objectMapper, ConversationSessionFactory conversations,
-                                    ServiceSupervisor supervisor, FaceService faces) {
+                                    ServiceSupervisor supervisor, FaceService faces, WebRelay relay) {
+        this.relay = relay;
         this.faces = faces;
         this.objectMapper = objectMapper;
         this.conversations = conversations;
@@ -92,7 +96,10 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
             }
         });
         conversation.setFaceCapture(vision);
-        connections.put(session.getId(), new Connection(socket, conversation, vision));
+        // Internetabfragen (Wetter) laufen über die zuletzt verbundene App.
+        WebRelay.Frontend relayFrontend = (id, url) -> send(socket, new ServerMessage.WebFetch(id, url));
+        relay.attach(relayFrontend);
+        connections.put(session.getId(), new Connection(socket, conversation, vision, relayFrontend));
         log.info("Frontend connected (session {})", session.getId());
     }
 
@@ -128,6 +135,7 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
             case ClientMessage.MyDataRequest ignored -> c.conversation().onMyDataRequest();
             case ClientMessage.DeleteMyMemory delete -> c.conversation().onDeleteMyMemory(delete.id());
             case ClientMessage.ForgetMe ignored -> c.conversation().onForgetMe();
+            case ClientMessage.WebFetchResult r -> relay.complete(r.id(), r.status(), r.body(), r.error());
             case ClientMessage.Camera camera -> {
                 c.vision().onCamera(camera.on());
                 if (!camera.on()) {
@@ -171,6 +179,7 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         Connection c = connections.remove(session.getId());
         if (c != null) {
+            relay.detach(c.relay());
             c.vision().close();
             c.conversation().close();
         }

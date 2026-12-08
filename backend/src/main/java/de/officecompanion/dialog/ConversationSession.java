@@ -15,6 +15,7 @@ import de.officecompanion.process.ServiceSupervisor;
 import de.officecompanion.speech.SttClient;
 import de.officecompanion.tts.SpeakableText;
 import de.officecompanion.tts.TtsEngine;
+import de.officecompanion.weather.WeatherService;
 import de.officecompanion.ws.protocol.ServerMessage;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -22,8 +23,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -55,6 +58,9 @@ public final class ConversationSession implements AutoCloseable {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
             .withZone(ZoneId.systemDefault());
     private static final int MAX_TOOL_ROUNDS = 3;
+    static final String WEATHER_HINT = "\nYou have no weather information of your own. For every question about the weather, "
+            + "temperature, rain, snow, wind or what to wear outside, first call the tool get_weather and answer only "
+            + "from its result. Never guess the weather.";
 
     static final List<ToolSpec> MEMORY_TOOLS = List.of(
             ToolSpec.withString("merke_dir", "Permanently stores a fact about the person you are talking to.",
@@ -77,6 +83,7 @@ public final class ConversationSession implements AutoCloseable {
     private final ExecutorService turnExecutor = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("turn").factory());
     private final ExecutorService ttsExecutor = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("tts").factory());
     private final AtomicInteger turnCounter = new AtomicInteger();
+    private volatile WeatherService weather;
     private final AtomicInteger latestRequest = new AtomicInteger();
     private final Deque<ChatMessage> history = new ArrayDeque<>();
 
@@ -114,6 +121,38 @@ public final class ConversationSession implements AutoCloseable {
         this.memoryConfig = memoryConfig;
         this.scheduler = scheduler;
         this.sink = sink;
+    }
+
+    /** Wetter-Werkzeug; null = keins. */
+    public void setWeather(WeatherService weather) {
+        this.weather = weather;
+    }
+
+    /** Werkzeuge für diese Runde: Wetter für alle, Gedächtnis nur für bekannte Personen (Einwilligung). */
+    private List<ToolSpec> toolsFor(boolean known) {
+        var tools = new ArrayList<ToolSpec>();
+        WeatherService w = weather;
+        if (w != null && w.enabled()) {
+            tools.add(weatherTool(w.defaultLocation()));
+        }
+        if (known) {
+            tools.addAll(MEMORY_TOOLS);
+        }
+        return tools;
+    }
+
+    static ToolSpec weatherTool(String defaultLocation) {
+        String where = defaultLocation == null || defaultLocation.isBlank()
+                ? "No default location is set, so ask for a place if none was named."
+                : "Leave location empty for the office location (" + defaultLocation + ").";
+        Map<String, Object> props = new LinkedHashMap<>();
+        props.put("location", Map.of("type", "string", "description", "City, optionally with country, e.g. 'Paris, France'. " + where));
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", props);
+        schema.put("required", List.of());
+        return new ToolSpec("get_weather", "Current weather and the forecast for today and the next two days. "
+                + "Use it whenever someone asks about the weather, temperature, rain, snow or what to wear.", schema);
     }
 
     public void setFaceCapture(FaceCapture capture) {
@@ -389,8 +428,13 @@ public final class ConversationSession implements AutoCloseable {
         }
         var splitter = new SentenceSplitter();
         var answer = new StringBuilder();
+        List<ToolSpec> tools = toolsFor(known);
+        if (tools.stream().anyMatch(t -> t.name().equals("get_weather"))) {
+            // Kleine Modelle raten sonst das Wetter, statt das Werkzeug zu benutzen.
+            messages.set(0, ChatMessage.system(messages.get(0).content() + WEATHER_HINT));
+        }
         for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
-            LlmClient.Result result = llm.chat(messages, known ? MEMORY_TOOLS : List.of(), delta -> {
+            LlmClient.Result result = llm.chat(messages, tools, delta -> {
                 if (turn.llmFirstTokenMs == null) {
                     turn.llmFirstTokenMs = turn.elapsedMs();
                 }
@@ -402,12 +446,12 @@ public final class ConversationSession implements AutoCloseable {
                 return;
             }
             answer.append(result.text());
-            if (!result.hasToolCalls() || !known) {
+            if (!result.hasToolCalls() || tools.isEmpty()) {
                 break;
             }
             messages.add(ChatMessage.assistantToolCalls(result.text(), result.toolCalls()));
             for (ToolCall call : result.toolCalls()) {
-                messages.add(ChatMessage.toolResult(call, runTool(p.personId(), call)));
+                messages.add(ChatMessage.toolResult(call, runTool(known ? p.personId() : null, call)));
             }
         }
         splitter.flush().forEach(sentence -> speak(turn, sentence));
@@ -429,9 +473,13 @@ public final class ConversationSession implements AutoCloseable {
         }
     }
 
-    private String runTool(long personId, ToolCall call) {
+    private String runTool(Long personId, ToolCall call) {
         try {
+            if (personId == null && MEMORY_TOOLS.stream().anyMatch(t -> t.name().equals(call.name()))) {
+                return "Not available: this person is not known (no consent to store anything).";
+            }
             return switch (call.name()) {
+                case "get_weather" -> weatherReport(call.argument("location"));
                 case "merke_dir" -> {
                     String fact = call.argument("fakt").strip();
                     if (fact.isEmpty()) {
@@ -450,6 +498,22 @@ public final class ConversationSession implements AutoCloseable {
         } catch (RuntimeException e) {
             log.warn("Tool {} failed: {}", call.name(), e.getMessage());
             return "Error: " + e.getMessage();
+        }
+    }
+
+    private String weatherReport(String location) {
+        WeatherService w = weather;
+        if (w == null || !w.enabled()) {
+            return "The weather tool is switched off.";
+        }
+        try {
+            return w.report(location);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "Cancelled.";
+        } catch (Exception e) {
+            log.info("Weather lookup failed: {}", e.getMessage());
+            return "Weather not available right now: " + e.getMessage();
         }
     }
 

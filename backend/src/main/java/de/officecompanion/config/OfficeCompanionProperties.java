@@ -25,7 +25,17 @@ public record OfficeCompanionProperties(
         @Valid @NotNull Conversation conversation,
         @Valid @NotNull Assistant assistant,
         @Valid @NotNull Face face,
-        @Valid @NotNull Memory memory) {
+        @Valid @NotNull Memory memory,
+        @Valid @NotNull Weather weather) {
+
+    /**
+     * Wetter-Werkzeug (Open-Meteo).
+     *
+     * @param enabled  dem Assistenten das Werkzeug get_weather anbieten
+     * @param location Standardort, wenn niemand einen Ort nennt (z. B. "Hamburg, Germany")
+     */
+    public record Weather(boolean enabled, String location) {
+    }
 
     public Path dataDir() {
         return homeDir().resolve("data");
@@ -99,7 +109,7 @@ public record OfficeCompanionProperties(
     /**
      * Gesichtserkennung.
      *
-     * @param landmarkFile      optional: 106-Punkte-Modell für das Gesichtsnetz in der Anzeige (leer = nur 5 Punkte)
+     * @param landmarkFile      optional: Gesichtsnetz-Modell (MediaPipe Face Mesh, 478 Punkte) für die Anzeige (leer = nur 5 Punkte)
      * @param detectorSize      Eingabegröße des Detektors (Vielfaches von 32); 480 findet auch Personen weiter hinten
      * @param matchThreshold    ab dieser Kosinus-Ähnlichkeit gilt ein Gesicht als bekannte Person
      * @param minFaceSize       kleinere Gesichter (Pixel, im Kamerabild) werden ignoriert – Leute weiter hinten im Raum
