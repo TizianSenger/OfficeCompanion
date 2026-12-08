@@ -19,11 +19,11 @@ models/
 config.local.yml
 .env*
 
-# Logs
-*.log
-
 # Laufzeitdaten (Werkzeuge, Modelle, config.json) und Build-Ergebnisse
-runtime/
+runtime/*
+runtime/**/*
+!runtime/**/
+!runtime/**/*.log
 deployment/build/
 deployment/dist/
 frontend/src/renderer/public/vad/

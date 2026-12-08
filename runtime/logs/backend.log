@@ -1,0 +1,40 @@
+2026-12-08T13:53:26.279+01:00  INFO 28716 --- [officecompanion-backend] [           main] d.o.OfficeCompanionApplication           : Starting OfficeCompanionApplication v1.0.0 using Java 21.0.3 with PID 28716 (C:\dev\git\OfficeCompanion\backend\target\officecompanion-backend-1.0.0.jar started by SETI157 in C:\dev\git\OfficeCompanion\runtime)
+2026-12-08T13:53:26.282+01:00  INFO 28716 --- [officecompanion-backend] [           main] d.o.OfficeCompanionApplication           : No active profile set, falling back to 1 default profile: "default"
+2026-12-08T13:53:27.460+01:00  INFO 28716 --- [officecompanion-backend] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8765 (http)
+2026-12-08T13:53:27.472+01:00  INFO 28716 --- [officecompanion-backend] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-08T13:53:27.472+01:00  INFO 28716 --- [officecompanion-backend] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.49]
+2026-12-08T13:53:27.495+01:00  INFO 28716 --- [officecompanion-backend] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-08T13:53:27.497+01:00  INFO 28716 --- [officecompanion-backend] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1166 ms
+2026-12-08T13:53:27.719+01:00  INFO 28716 --- [officecompanion-backend] [           main] com.zaxxer.hikari.HikariDataSource       : officecompanion-db - Starting...
+2026-12-08T13:53:28.040+01:00  INFO 28716 --- [officecompanion-backend] [           main] com.zaxxer.hikari.pool.HikariPool        : officecompanion-db - Added connection org.sqlite.jdbc4.JDBC4Connection@7a9ceddf
+2026-12-08T13:53:28.041+01:00  INFO 28716 --- [officecompanion-backend] [           main] com.zaxxer.hikari.HikariDataSource       : officecompanion-db - Start completed.
+2026-12-08T13:53:28.651+01:00  INFO 28716 --- [officecompanion-backend] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8765 (http) with context path '/'
+2026-12-08T13:53:28.674+01:00  INFO 28716 --- [officecompanion-backend] [           main] d.o.OfficeCompanionApplication           : Started OfficeCompanionApplication in 2.825 seconds (process running for 3.292)
+2026-12-08T13:53:28.857+01:00  INFO 28716 --- [officecompanion-backend] [      start-tts] d.o.process.ManagedProcess               : piper started (PID 31852)
+2026-12-08T13:53:28.865+01:00  INFO 28716 --- [officecompanion-backend] [      start-stt] d.o.process.ManagedProcess               : whisper-server started (PID 8660)
+2026-12-08T13:53:28.919+01:00 ERROR 28716 --- [officecompanion-backend] [      start-llm] d.o.process.ServiceSupervisor            : Service llm not available: Model 'qwen3.6:35b-a3b' is not installed in Ollama – please choose an installed model under Settings → Language model
+2026-12-08T13:53:28.994+01:00  INFO 28716 --- [officecompanion-backend] [omcat-handler-0] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-08T13:53:28.994+01:00  INFO 28716 --- [officecompanion-backend] [omcat-handler-0] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-08T13:53:28.995+01:00  INFO 28716 --- [officecompanion-backend] [omcat-handler-0] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+#
+# A fatal error has been detected by the Java Runtime Environment:
+#
+#  EXCEPTION_ACCESS_VIOLATION (0xc0000005) at pc=0x00007ffd2c592f58, pid=28716, tid=13664
+#
+# JRE version: OpenJDK Runtime Environment Temurin-21.0.3+9 (21.0.3+9) (build 21.0.3+9-LTS)
+# Java VM: OpenJDK 64-Bit Server VM Temurin-21.0.3+9 (21.0.3+9-LTS, mixed mode, sharing, tiered, compressed oops, compressed class ptrs, g1 gc, windows-amd64)
+# Problematic frame:
+# C  [msvcp140.dll+0x12f58]
+#
+# No core dump will be written. Minidumps are not enabled by default on client versions of Windows
+#
+# An error report file with more information is saved as:
+# C:\dev\git\OfficeCompanion\runtime\hs_err_pid28716.log
+[4.032s][warning][os] Loading hsdis library failed
+2026-12-08T13:53:29.419+01:00  INFO 28716 --- [officecompanion-backend] [omcat-handler-1] d.o.ws.TerminalWebSocketHandler          : Frontend connected (session f960b5e2-dfd9-3b53-bd9c-8b8fd1e00637)
+#
+# If you would like to submit a bug report, please visit:
+#   https://github.com/adoptium/adoptium-support/issues
+# The crash happened outside the Java Virtual Machine in native code.
+# See problematic frame for where to report the bug.
+#
