@@ -61,16 +61,8 @@ goto configure_checkout
 
 :update_existing
 echo Verwende vorhandenes Repository: %TARGET%
-git -C "%TARGET%" status --porcelain
-if not "!ERRORLEVEL!"=="0" (
-    echo FEHLER: Repositorystatus konnte nicht geprüft werden.
-    exit /b 1
-)
-for /f "delims=" %%I in ('git -C "%TARGET%" status --porcelain') do set "DIRTY=1"
-if defined DIRTY (
-    echo FEHLER: Das Repository hat lokale Änderungen. Bitte zuerst sichern/commiten oder loeschen.
-    exit /b 1
-)
+git -C "%TARGET%" status --porcelain | findstr . >nul
+if not errorlevel 1 goto dirty_repository
 
 echo Aktualisiere Herkunfts-Repositorium...
 git -C "%TARGET%" -c "http.proxy=%PROXY%" -c http.proxyAuthMethod=negotiate -c http.emptyAuth=true fetch --prune origin
@@ -78,6 +70,12 @@ if errorlevel 1 (
     echo FEHLER: fetch fehlgeschlagen.
     exit /b 1
 )
+goto configure_checkout
+
+:dirty_repository
+echo FEHLER: Das Repository hat lokale Aenderungen. Bitte zuerst sichern/commiten oder loeschen.
+git -C "%TARGET%" status --short
+exit /b 1
 
 :configure_checkout
 echo Konfiguriere Repository-Proxy...
