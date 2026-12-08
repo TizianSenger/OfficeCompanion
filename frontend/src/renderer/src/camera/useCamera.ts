@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BackendClient, ConnectionState } from '../ws/BackendClient'
+import { DEMO } from '../demo'
 import { BinaryFrameType } from '../ws/protocol'
 
 /** Fastest frame rate sent to the backend (it only ever processes the newest frame). */
@@ -56,7 +57,8 @@ export function useCamera(client: BackendClient, connection: ConnectionState) {
   const [preferred, setPreferred] = useState<string | null>(() => localStorage.getItem(DEVICE_KEY))
   const [devices, setDevices] = useState<CameraDevice[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [state, setState] = useState<CameraState>('off')
+  // Demo-Modus: keine echte Kamera – das Backend simuliert das Bild, die Anzeige gilt als "an".
+  const [state, setState] = useState<CameraState>(DEMO ? 'on' : 'off')
   const [error, setError] = useState<string | null>(null)
   const [fps, setFps] = useState(0)
   /** Changing this restarts the camera (plugged in/out, retry). */
@@ -65,7 +67,7 @@ export function useCamera(client: BackendClient, connection: ConnectionState) {
   // Watch for cameras being plugged in or out
   useEffect(() => {
     const md = navigator.mediaDevices
-    if (!md) return
+    if (!md || DEMO) return
     let known = ''
     const ids = (list: CameraDevice[]) => list.map((c) => c.id).join('|')
     const refresh = () => {
@@ -90,6 +92,7 @@ export function useCamera(client: BackendClient, connection: ConnectionState) {
   useEffect(() => {
     let cancelled = false
     let retry = 0
+    if (DEMO) return
     if (!enabled) {
       setState('off')
       setActiveId(null)
@@ -167,7 +170,7 @@ export function useCamera(client: BackendClient, connection: ConnectionState) {
 
   // Send frames: next one as soon as the backend answered with "faces"
   useEffect(() => {
-    if (state !== 'on' || connection !== 'open') return
+    if (state !== 'on' || connection !== 'open' || DEMO) return
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')
     let stopped = false

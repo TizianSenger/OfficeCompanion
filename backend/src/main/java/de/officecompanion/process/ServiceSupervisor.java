@@ -50,7 +50,8 @@ public class ServiceSupervisor {
 
     public ServiceSupervisor(OfficeCompanionProperties props, HttpClient http, LlmClient llm, TtsEngine tts,
                              FaceService faces, ApplicationEventPublisher events,
-                             @Value("${officecompanion.services.autostart:true}") boolean autostart) {
+                             @Value("${officecompanion.services.autostart:true}") boolean autostart,
+                             @Value("${OC_CLOUD_LLM:false}") boolean cloudLlm) {
         this.autostart = autostart;
         this.props = props;
         this.http = http;
@@ -58,7 +59,11 @@ public class ServiceSupervisor {
         this.tts = tts;
         this.faces = faces;
         this.events = events;
-        LocalOnlyGuard.requireLocalNetwork("The LLM server", props.llm().baseUrl());
+        LocalOnlyGuard.requireLlmServer("The LLM server", props.llm().baseUrl(), cloudLlm);
+        if (LocalOnlyGuard.isGoogleGemini(props.llm().baseUrl()) && cloudLlm) {
+            log.warn("Language model in the cloud (Google Gemini, {}): conversations leave this computer. "
+                    + "For testing and demos only.", props.llm().model());
+        }
         LocalOnlyGuard.requireLocal("The STT server", props.stt().baseUrl());
         LocalOnlyGuard.requireLocal("The Piper server", props.tts().piper().baseUrl());
         LocalOnlyGuard.requireLocalNetwork("The Kokoro server", props.tts().kokoro().baseUrl());

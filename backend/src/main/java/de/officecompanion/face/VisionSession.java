@@ -1,6 +1,5 @@
 package de.officecompanion.face;
 
-import de.officecompanion.dialog.FaceCapture;
 import de.officecompanion.ws.protocol.ServerMessage;
 import java.util.function.Consumer;
 import java.util.ArrayList;
@@ -19,7 +18,7 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Datenschutz: Bilder werden nach der Auswertung verworfen, nie gespeichert und nie geloggt.
  */
-public final class VisionSession implements AutoCloseable, FaceCapture {
+public final class VisionSession implements Vision {
 
     public interface Listener {
         void send(ServerMessage message);
@@ -57,6 +56,7 @@ public final class VisionSession implements AutoCloseable, FaceCapture {
         this.worker = Thread.ofVirtual().name("vision").start(this::loop);
     }
 
+    @Override
     public void onFrame(byte[] jpeg) {
         if (!cameraOn || !faces.config().enabled() || !faces.isReady()) {
             return;
@@ -65,6 +65,7 @@ public final class VisionSession implements AutoCloseable, FaceCapture {
         signal.release();
     }
 
+    @Override
     public void onCamera(boolean on) {
         cameraOn = on;
         if (!on) {

@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.officecompanion.config.LocalOnlyGuard;
 import de.officecompanion.config.OfficeCompanionProperties;
+import de.officecompanion.llm.OpenAiEndpoints;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -18,6 +19,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -62,8 +64,12 @@ public class SettingsService {
     private final OfficeCompanionProperties props;
     private final ObjectMapper mapper;
     private final HttpClient http;
+    /** Google Gemini als Sprachmodell freigegeben (OC_CLOUD_LLM=1, nur über die .env, siehe LocalOnlyGuard). */
+    private final boolean cloudLlm;
 
-    public SettingsService(OfficeCompanionProperties props, ObjectMapper mapper, HttpClient http) {
+    public SettingsService(OfficeCompanionProperties props, ObjectMapper mapper, HttpClient http,
+                           @Value("${OC_CLOUD_LLM:false}") boolean cloudLlm) {
+        this.cloudLlm = cloudLlm;
         this.props = props;
         this.mapper = mapper.copy().enable(SerializationFeature.INDENT_OUTPUT);
         this.http = http;
@@ -101,17 +107,24 @@ public class SettingsService {
         ObjectNode oc = obj(root, "officecompanion");
 
         ObjectNode llm = obj(oc, "llm");
-        llm.put("provider", s.llm().provider());
-        llm.put("base-url", s.llm().baseUrl().strip());
-        llm.put("model", s.llm().model().strip());
-        llm.put("api-key", s.llm().apiKey() == null ? "" : s.llm().apiKey());
+        // Google aus der .env (nur Testrechner) nie in config.json übernehmen: kein Key in der Datei, und ohne
+        // .env läuft die App wieder mit dem lokalen Modell statt an der Datenschutz-Sperre zu scheitern.
+        boolean fromDotEnv = cloudLlm && LocalOnlyGuard.isGoogleGemini(URI.create(s.llm().baseUrl().strip()));
+        if (!fromDotEnv) {
+            llm.put("provider", s.llm().provider());
+            llm.put("base-url", s.llm().baseUrl().strip());
+            llm.put("model", s.llm().model().strip());
+            llm.put("api-key", s.llm().apiKey() == null ? "" : s.llm().apiKey());
+        }
         llm.put("context-size", s.llm().contextSize());
         llm.put("temperature", s.llm().temperature());
         llm.put("max-tokens", s.llm().maxTokens());
         llm.put("keep-alive", s.llm().keepAlive() == null ? "" : s.llm().keepAlive());
 
         ObjectNode memory = obj(oc, "memory");
-        memory.put("embedding-model", s.memory().embeddingModel().strip());
+        if (!fromDotEnv) {
+            memory.put("embedding-model", s.memory().embeddingModel().strip());
+        }
         memory.put("top-k", s.memory().topK());
         memory.put("summarize", s.memory().summarize());
 
@@ -155,7 +168,7 @@ public class SettingsService {
         return n instanceof ObjectNode o ? o : parent.putObject(key);
     }
 
-    private static void validate(Settings s) {
+    private void validate(Settings s) {
         var errors = new ArrayList<String>();
         if (s.llm() == null || s.memory() == null || s.speech() == null || s.assistant() == null || s.face() == null
                 || s.weather() == null) {
@@ -164,7 +177,7 @@ public class SettingsService {
         if (!PROVIDERS.contains(s.llm().provider())) {
             errors.add("LLM provider must be ollama or openai.");
         }
-        checkNetworkUrl("LLM address", s.llm().baseUrl(), errors);
+        checkLlmUrl(s.llm().baseUrl(), errors);
         checkNetworkUrl("Kokoro address", s.speech().kokoroBaseUrl(), errors);
         if (blank(s.llm().model())) {
             errors.add("Please choose a model.");
@@ -238,6 +251,18 @@ public class SettingsService {
         }
     }
 
+    /** Sprachmodell: wie checkNetworkUrl – nur mit Freigabe aus der .env zusätzlich Google Gemini. */
+    private void checkLlmUrl(String url, List<String> errors) {
+        try {
+            if (cloudLlm && LocalOnlyGuard.isGoogleGemini(URI.create(url.strip()))) {
+                return;
+            }
+        } catch (IllegalArgumentException | NullPointerException ignored) {
+            // unten als ungültige Adresse gemeldet
+        }
+        checkNetworkUrl("LLM address", url, errors);
+    }
+
     private static boolean blank(String s) {
         return s == null || s.isBlank();
     }
@@ -249,12 +274,13 @@ public class SettingsService {
     /** Verbindungstest: Ist der Server erreichbar, welche Modelle gibt es? */
     public TestResult testLlm(String provider, String baseUrl, String apiKey) {
         var errors = new ArrayList<String>();
-        checkNetworkUrl("LLM address", baseUrl == null ? "" : baseUrl, errors);
+        checkLlmUrl(baseUrl == null ? "" : baseUrl, errors);
         if (!errors.isEmpty()) {
             return new TestResult(false, String.join(" ", errors), List.of());
         }
         boolean ollama = "ollama".equalsIgnoreCase(provider);
-        URI uri = URI.create(baseUrl.strip()).resolve(ollama ? "/api/tags" : "/v1/models");
+        URI base = URI.create(baseUrl.strip());
+        URI uri = ollama ? base.resolve("/api/tags") : OpenAiEndpoints.resolve(base, "models");
         try {
             var builder = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(4)).GET();
             if (!ollama && apiKey != null && !apiKey.isBlank()) {
@@ -267,7 +293,8 @@ public class SettingsService {
             JsonNode root = mapper.readTree(r.body());
             var models = new ArrayList<String>();
             for (JsonNode m : ollama ? root.path("models") : root.path("data")) {
-                models.add(ollama ? m.path("name").asText() : m.path("id").asText());
+                // Google listet "models/gemini-…", erwartet beim Aufruf aber "gemini-…"
+                models.add(ollama ? m.path("name").asText() : m.path("id").asText().replaceFirst("^models/", ""));
             }
             models.sort(String::compareToIgnoreCase);
             return new TestResult(true, "Connected – " + models.size() + " models found.", models);

@@ -28,7 +28,9 @@ import java.util.List;
         @JsonSubTypes.Type(value = ServerMessage.Error.class, name = "error"),
         @JsonSubTypes.Type(value = ServerMessage.WebFetch.class, name = "web_fetch"),
         @JsonSubTypes.Type(value = ServerMessage.Stage.class, name = "stage"),
-        @JsonSubTypes.Type(value = ServerMessage.StageClear.class, name = "stage_clear")
+        @JsonSubTypes.Type(value = ServerMessage.StageClear.class, name = "stage_clear"),
+        @JsonSubTypes.Type(value = ServerMessage.Demo.class, name = "demo"),
+        @JsonSubTypes.Type(value = ServerMessage.DemoSpeech.class, name = "demo_speech")
 })
 public sealed interface ServerMessage {
 
@@ -126,5 +128,16 @@ public sealed interface ServerMessage {
 
     /** Gespräch vorbei: Bühne leeren. */
     record StageClear() implements ServerMessage {
+    }
+
+    /** Demo-Modus: was gerade gezeigt wird (Beschriftung über der Bühne). */
+    record Demo(String caption) implements ServerMessage {
+    }
+
+    /**
+     * Demo-Modus: die simulierte Person spricht. {@code audio} ist eine WAV-Datei (Base64), die die App mit
+     * {@code rate} abspielt; dieselbe Aufnahme geht danach durch die echte Spracherkennung.
+     */
+    record DemoSpeech(String text, String audio, float rate) implements ServerMessage {
     }
 }

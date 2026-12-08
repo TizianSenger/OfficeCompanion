@@ -18,6 +18,7 @@ models/
 *.gguf
 config.local.yml
 .env*
+!.env.example
 
 # Laufzeitdaten (Werkzeuge, Modelle, config.json) und Build-Ergebnisse
 runtime/*

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AudioPlayer } from './audio/AudioPlayer'
 import { levels } from './audio/levels'
 import { useCamera } from './camera/useCamera'
+import { DEMO, playVisitor } from './demo'
 import { VoiceInput } from './audio/VoiceInput'
 import { BackendClient, type ConnectionState } from './ws/BackendClient'
 import {
@@ -78,6 +79,8 @@ export function useAssistant() {
   const [enrollment, setEnrollment] = useState<EnrollmentMessage | null>(null)
   const [myData, setMyData] = useState<MyDataMessage | null>(null)
   const [stage, setStage] = useState<StageEntry[]>([])
+  const [demoCaption, setDemoCaption] = useState<string | null>(null)
+  const [visitorLine, setVisitorLine] = useState<string | null>(null)
   const camera = useCamera(client, connection)
 
   useEffect(() => {
@@ -93,6 +96,8 @@ export function useAssistant() {
   useEffect(() => {
     const offState = client.onState(setConnection)
     const offAudio = client.onAudio((turnId, wav) => player.enqueue(turnId, wav))
+    let stopVisitor: (() => void) | null = null
+    let visitorTimer = 0
     const offMsg = client.onMessage((msg: ServerMessage) => {
       switch (msg.type) {
         case 'status':
@@ -174,10 +179,27 @@ export function useAssistant() {
         case 'error':
           setChat((c) => [...c, { id: nextId(), role: 'system', text: msg.message }])
           break
+        case 'demo':
+          setDemoCaption(msg.caption)
+          break
+        case 'demo_speech':
+          // Demo: die simulierte Besucherin spricht – wie eine Person vor dem Mikrofon
+          stopVisitor?.()
+          window.clearTimeout(visitorTimer)
+          setVisitorLine(msg.text)
+          setUserSpeaking(true)
+          stopVisitor = playVisitor(msg.audio, msg.rate, () => {
+            stopVisitor = null
+            setUserSpeaking(false)
+            visitorTimer = window.setTimeout(() => setVisitorLine(null), 1500)
+          })
+          break
       }
     })
     client.start()
     return () => {
+      stopVisitor?.()
+      window.clearTimeout(visitorTimer)
       offState()
       offAudio()
       offMsg()
@@ -232,6 +254,7 @@ export function useAssistant() {
   }, [client, player])
 
   useEffect(() => {
+    if (DEMO) return // Demo: die Besucherin ist simuliert, das Mikrofon bleibt aus
     void startMic()
     return () => {
       micGeneration.current++
@@ -318,6 +341,7 @@ export function useAssistant() {
     camera,
     stage,
     dismissStage: (id: string) => setStage((s) => s.filter((e) => e.id !== id)),
-    retryMic: startMic
+    retryMic: startMic,
+    demo: { active: DEMO, caption: demoCaption, visitorLine }
   }
 }

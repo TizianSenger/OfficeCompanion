@@ -74,6 +74,66 @@ Gäste werden begrüßt und können ganz normal reden – über sie wird nichts 
 Person aus dem Bild (6 s) oder ist 60 s Stille, endet das Gespräch; bei bekannten Personen wird es
 vorher zusammengefasst und als Erinnerung gespeichert.
 
+## Demo-Modus
+
+```
+start.bat -Demo
+```
+
+Zum Vorführen oder für ein Bildschirmvideo: Statt Kamera und Mikrofon spielt eine **simulierte Besucherin
+(Alex)** ein Drehbuch durch. Webcam und Mikrofon bleiben aus. Das Kamerabild zeigt ein gezeichnetes
+Gesichtsnetz (MediaPipe-Gesichtsmodell), kein echtes Gesicht. Über der KI steht, was gerade gezeigt wird.
+
+| Szene | Was passiert |
+|-------|--------------|
+| 1 | Alex kommt ins Bild → Gesicht erkannt, Gast, Begrüßung |
+| 2–3 | „What's the weather like today?“ → Wetterkarte; Vergleich von Einwohnerzahlen → Diagramm |
+| 4–5 | „Get to know me“ → Einwilligung, Name, Rolle, Gesicht aus 5 Blickrichtungen (der Kopf dreht sich mit) |
+| 6 | „Please remember …“ → Erinnerung gespeichert |
+| 7–8 | Alex geht (Zusammenfassung wird gespeichert), kommt wieder und wird mit Namen begrüßt |
+| 9 | „What do you know about me?“ → eigene Daten; „Forget me“ + „Yes“ → alles gelöscht |
+
+Danach beginnt die Demo von vorn.
+
+**Echt** sind Spracherkennung (Whisper), Sprachmodell, Werkzeuge (Wetter, Bühne, Gedächtnis),
+Sprachausgabe (Piper), das Speichern, Wiedererkennen und Löschen in der Datenbank sowie die Anwesenheits-
+und Gesprächslogik. Die Sätze der Besucherin erzeugt die Sprachausgabe; sie werden hörbar abgespielt
+(etwas schneller und höher als der Assistent) und gehen dann wie eine Mikrofonaufnahme durch Whisper.
+**Simuliert** sind nur das Kamerabild und der Gesichtsmerkmalsvektor: Statt eines Fotos liefert die
+Simulation einen festen synthetischen Vektor.
+
+Die Demo nutzt eine **eigene Datenbank** (`runtime\data-demo`), die bei jedem Start geleert wird. Echte
+Personen und Erinnerungen werden nicht angefasst. Die Einstellungen (Sprachmodell usw.) sind dieselben.
+Weil Gäste höchstens alle 2 Minuten begrüßt werden (`greet-cooldown`), wartet die Demo vor Alex' Rückkehr
+notfalls kurz. Installierte App: `OfficeCompanion.exe --demo`.
+
+## Google Gemini zum Testen (nur Entwicklungsrechner)
+
+Auf Rechnern ohne starke Grafikkarte kann das Sprachmodell zum Testen und für die Demo bei Google laufen:
+
+1. `.env.example` nach `.env` kopieren (gleicher Ordner wie `start.bat`) und den Key aus
+   [Google AI Studio](https://aistudio.google.com/apikey) bei `GOOGLE_API_KEY=` eintragen.
+   **Den Key nur in die `.env` schreiben**: Sie wird nicht eingecheckt, `.env.example` schon.
+2. Optional das Modell wählen: `scripts\list-google-models.bat` zeigt, was mit dem Key verfügbar ist.
+   Dann `GOOGLE_MODEL` (Standard `gemini-3.5-flash-lite`) und `GOOGLE_EMBEDDING_MODEL` anpassen.
+3. `start.bat` oder `start.bat -Demo` starten. Mit `GOOGLE_ENABLED=0` bleibt der Key stehen, die App
+   arbeitet aber wieder lokal.
+
+**Datenschutz:** Alles, was gesagt wird, geht dann an Google. Im kostenlosen Plan nutzt Google die Inhalte
+zur Verbesserung seiner Produkte. Deshalb nur mit der Demo oder eigenen Testsätzen verwenden, nie mit echten
+Personen. Whisper und Piper bleiben auf dem Rechner. Die App zeigt im Verlauf an, dass das Sprachmodell in
+der Cloud läuft.
+
+So eng ist die Ausnahme gefasst: Sonst sperrt die App jede Internetadresse fürs Sprachmodell. Freigegeben wird
+nur `https://generativelanguage.googleapis.com` und nur, wenn `start.bat` einen Key in der `.env` findet
+(`OC_CLOUD_LLM=1`). Über die Einstellungen lässt sich das nicht einschalten, und der Installer enthält keine
+`.env`. Die Google-Werte überschreiben `config.json` nur für diesen Start; Speichern in den Einstellungen
+schreibt weder Key noch Google-Adresse in `config.json`.
+
+Hinweis zum Gedächtnis: Google-Embeddings passen nicht zu den lokalen (`bge-m3`). Erinnerungen, die mit dem
+einen Modell gespeichert wurden, findet die Suche mit dem anderen nicht wieder. In der Demo ist das egal,
+weil ihre Datenbank bei jedem Start leer ist.
+
 ## Proxy (Arbeitsrechner)
 
 **Git** – im Repository-Ordner (Git Bash oder PowerShell), gilt nur für dieses Repository:

@@ -227,3 +227,43 @@ function Get-Setting($Config, $Defaults, [string]$Path) {
     }
     return $null
 }
+
+# ---- .env (nur Entwicklungsrechner: Google Gemini zum Testen, siehe .env.example) ------------------
+$GeminiBaseUrl = 'https://generativelanguage.googleapis.com/v1beta/openai/'
+
+# Liest KEY=VALUE-Zeilen (# = Kommentar). Gibt eine Hashtable zurück; leer, wenn es keine .env gibt.
+function Read-DotEnv([string]$Path) {
+    $values = @{}
+    if (-not (Test-Path $Path)) { return $values }
+    foreach ($line in Get-Content -Path $Path -Encoding UTF8) {
+        $t = $line.Trim()
+        if ($t -eq '' -or $t.StartsWith('#') -or -not $t.Contains('=')) { continue }
+        $i = $t.IndexOf('=')
+        $key = $t.Substring(0, $i).Trim()
+        $value = $t.Substring($i + 1).Trim().Trim('"').Trim("'")
+        $values[$key] = $value
+    }
+    return $values
+}
+
+# Google Gemini als Sprachmodell einschalten, wenn die .env einen Key enthält (Umgebungsvariablen
+# überschreiben config.json; OC_CLOUD_LLM gibt die sonst gesperrte Internetadresse frei).
+function Enable-GeminiFromDotEnv([string]$Root) {
+    foreach ($name in 'OC_CLOUD_LLM', 'OFFICECOMPANION_LLM_PROVIDER', 'OFFICECOMPANION_LLM_BASEURL',
+            'OFFICECOMPANION_LLM_APIKEY', 'OFFICECOMPANION_LLM_MODEL', 'OFFICECOMPANION_MEMORY_EMBEDDINGMODEL') {
+        Remove-Item "Env:\$name" -ErrorAction SilentlyContinue
+    }
+    $envFile = Read-DotEnv (Join-Path $Root '.env')
+    $key = $envFile['GOOGLE_API_KEY']
+    if (-not $key -or $envFile['GOOGLE_ENABLED'] -eq '0') { return $false }
+    $model = if ($envFile['GOOGLE_MODEL']) { $envFile['GOOGLE_MODEL'] } else { 'gemini-3.5-flash-lite' }
+    $embed = if ($envFile['GOOGLE_EMBEDDING_MODEL']) { $envFile['GOOGLE_EMBEDDING_MODEL'] } else { 'gemini-embedding-001' }
+    $env:OC_CLOUD_LLM = '1'
+    $env:OFFICECOMPANION_LLM_PROVIDER = 'openai'
+    $env:OFFICECOMPANION_LLM_BASEURL = $GeminiBaseUrl
+    $env:OFFICECOMPANION_LLM_APIKEY = $key
+    $env:OFFICECOMPANION_LLM_MODEL = $model
+    $env:OFFICECOMPANION_MEMORY_EMBEDDINGMODEL = $embed
+    Write-Warn2 "Language model: Google Gemini ($model) from .env - what is said goes to Google. For testing only."
+    return $true
+}

@@ -3,6 +3,7 @@ package de.officecompanion.db;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import de.officecompanion.config.OfficeCompanionProperties;
+import de.officecompanion.demo.DemoMode;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -29,11 +30,19 @@ public class DatabaseConfig {
     private static final Logger log = LoggerFactory.getLogger(DatabaseConfig.class);
 
     @Bean(destroyMethod = "close")
-    public DataSource dataSource(OfficeCompanionProperties props, @Value("${OC_DB_KEY:}") String envKey) throws IOException {
-        Path dataDir = props.dataDir();
+    public DataSource dataSource(OfficeCompanionProperties props, DemoMode demo, @Value("${OC_DB_KEY:}") String envKey)
+            throws IOException {
+        Path dataDir = demo.dataDir(props);
         Files.createDirectories(dataDir);
         String key = resolveKey(dataDir, envKey);
         Path db = dataDir.resolve("officecompanion.db");
+        if (demo.active()) {
+            // Jede Demo beginnt ohne gespeicherte Personen.
+            for (String suffix : new String[] {"", "-journal", "-wal", "-shm"}) {
+                Files.deleteIfExists(dataDir.resolve("officecompanion.db" + suffix));
+            }
+            log.info("Demo mode: using an empty database in {}", dataDir);
+        }
 
         var config = new HikariConfig();
         // SQLCipher 4 (willena sqlite-jdbc). Der Schlüssel ist ein zufälliger Hex-String.

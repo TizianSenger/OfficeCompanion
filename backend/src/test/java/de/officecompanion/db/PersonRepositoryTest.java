@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.zaxxer.hikari.HikariDataSource;
 import de.officecompanion.TestConfigs;
+import de.officecompanion.demo.DemoMode;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,7 +21,7 @@ class PersonRepositoryTest {
     Path home;
 
     private HikariDataSource open(String key) throws Exception {
-        return (HikariDataSource) new DatabaseConfig().dataSource(TestConfigs.props(home.toString()), key);
+        return (HikariDataSource) new DatabaseConfig().dataSource(TestConfigs.props(home.toString()), new DemoMode(false), key);
     }
 
     private static final String KEY = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";

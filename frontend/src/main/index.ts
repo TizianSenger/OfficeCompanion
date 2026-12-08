@@ -12,6 +12,9 @@ import { relayFetch } from './webRelay'
 const DEV_URL = process.env['ELECTRON_RENDERER_URL']
 const APP_ORIGIN = 'app://officecompanion'
 const paths = resolvePaths()
+/** Demo-Modus (start.bat -Demo oder OfficeCompanion.exe --demo): simulierte Besucherin statt Kamera und Mikrofon. */
+const DEMO = process.env['OC_DEMO'] === '1' || process.argv.includes('--demo')
+if (DEMO) process.env['OC_DEMO'] = '1' // gilt auch für das Backend (erbt die Umgebung)
 
 // ---- Boot-Status für die Startanzeige im Fenster --------------------------------------
 type BootPhase = 'setup' | 'backend' | 'ready' | 'error'
@@ -204,8 +207,9 @@ function createWindow(): void {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   mainWindow.on('closed', () => (mainWindow = null))
 
-  if (DEV_URL) void mainWindow.loadURL(DEV_URL)
-  else void mainWindow.loadURL(`${APP_ORIGIN}/index.html`)
+  const query = DEMO ? '?demo=1' : ''
+  if (DEV_URL) void mainWindow.loadURL(DEV_URL + query)
+  else void mainWindow.loadURL(`${APP_ORIGIN}/index.html${query}`)
 
   // Nur für Entwicklung/Tests: Bildschirmfotos nur vom App-Fenster, z. B. OC_SCREENSHOT=C:\tmp\shot (→ shot-1.png …)
   const shot = process.env['OC_SCREENSHOT']

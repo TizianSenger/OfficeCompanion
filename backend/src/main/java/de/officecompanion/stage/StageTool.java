@@ -69,7 +69,7 @@ public final class StageTool {
         List<List<Object>> rows = new ArrayList<>();
         for (Object r : list(args.get("rows"))) {
             List<Object> cells = new ArrayList<>();
-            List<?> raw = list(r);
+            List<?> raw = row(r, columns);
             for (int i = 0; i < columns.size(); i++) {
                 cells.add(i < raw.size() ? cell(raw.get(i), i) : "");
             }
@@ -119,6 +119,38 @@ public final class StageTool {
             }
         }
         return List.of();
+    }
+
+    /**
+     * Eine Zeile in Spaltenreihenfolge. Neben der verlangten Liste kommen von manchen Modellen auch Objekte
+     * ({"City": "Berlin", "Population": 3.85}) oder Text ("Berlin, 3.85") – beides wird ebenfalls gelesen.
+     */
+    private static List<?> row(Object value, List<String> columns) {
+        if (value instanceof Map<?, ?> map) {
+            List<Object> cells = new ArrayList<>();
+            List<Object> byOrder = new ArrayList<>(map.values());
+            for (int i = 0; i < columns.size(); i++) {
+                Object hit = null;
+                for (var e : map.entrySet()) {
+                    if (String.valueOf(e.getKey()).equalsIgnoreCase(columns.get(i))) {
+                        hit = e.getValue();
+                    }
+                }
+                cells.add(hit != null ? hit : i < byOrder.size() ? byOrder.get(i) : "");
+            }
+            return cells;
+        }
+        if (value instanceof String s && !s.strip().startsWith("[")) {
+            // "Berlin | 3.85", "Berlin; 3.85", "Berlin, 3.85" (Komma mit Leerzeichen – kein Dezimalkomma), "Berlin: 3.85"
+            for (String separator : new String[] {"\\s*[|;]\\s*", ",\\s+", ":\\s*"}) {
+                String[] parts = s.strip().split(separator);
+                if (parts.length == columns.size()) {
+                    return List.of((Object[]) parts);
+                }
+            }
+            return List.of(s);
+        }
+        return list(value);
     }
 
     /** Zahlen (auch "12.5", "1,234", "29,2", "45 %") werden Zahlen; die erste Spalte bleibt immer Text. */

@@ -44,3 +44,23 @@ Ansprechpartner lokal pflegen und per SMTP-Mail benachrichtigen.
 
 **Datenschutz:** Das ist eine Verbindung nach außen (Microsoft 365) – wie beim Wetter abschaltbar und in der
 README zu dokumentieren; übertragen werden nur Gastname und Termin-Hinweis.
+
+## TODO – offene Verbesserungen (Stand: 8. Dezember 2026)
+
+- [ ] **Live-Vorschau beim Kennenlernen (echter Betrieb):** Während der Gesichtsaufnahme liegt das
+  Kennenlernen-Fenster über dem unscharfen Kamerabild – die Person sieht sich nicht, soll aber den Kopf drehen.
+  Kleines Kamerabild mit Gesichtsnetz in die Aufnahme-Karte (im Demo-Modus schon so).
+- [ ] **Demo auf dem 5090-PC testen** (qwen3.6, Whisper auf der GPU) und ein Bildschirmvideo aufnehmen.
+- [ ] **Start im Büro prüfen:** Läuft `start.bat` hinter dem Proxy jetzt durch? Dann `error.txt` aus dem
+  Repository entfernen (alter Fehler-Log).
+- [ ] **`runtime/logs/backend.log` und `runtime/hs_err_pid*.log` aus dem Repository nehmen:** Laufzeitdateien, ändert sich bei jedem Start
+  (`git rm --cached`, `runtime/**` ist ohnehin in .gitignore).
+- [ ] **`main`-Branch anlegen:** Es gibt nur `feature/grundgeruest-sprachkette` – für Pull Requests einen
+  Hauptzweig einrichten.
+- [ ] **Leere Tabellen auf der Bühne nachverfolgen:** Einmal kamen Zeilen in unbekanntem Format (inzwischen
+  werden Objekte und Text gelesen). Werkzeug-Argumente bei Parse-Problemen ins Log schreiben, um die Ursache
+  zu finden.
+- [ ] **Demo nach Abbruch aufräumen:** Bricht das Drehbuch mitten im Ablauf ab, bleibt Alex in der
+  Demo-Datenbank; die nächste Runde sagt dann „I already know you“. Beim Neustart der Runde die Demo-Daten leeren.
+- [ ] **Gedächtnis beim Wechsel des Embedding-Modells:** Erinnerungen von bge-m3 und Google-Embeddings passen nicht
+  zusammen. Beim Wechsel neu berechnen oder das Modell pro Erinnerung speichern.

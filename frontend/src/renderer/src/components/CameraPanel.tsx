@@ -19,20 +19,23 @@ interface Props {
   devices: CameraDevice[]
   activeId: string | null
   onSelectDevice: (id: string) => void
+  /** Demo mode: simulated visitor instead of the camera; what the visitor is saying right now */
+  demo?: { visitorLine: string | null }
 }
 
 /** Live camera image (mirrored) with a HUD around detected faces. */
 export function CameraPanel(props: Props) {
   const { attachVideo, state, error, enabled, setEnabled, faces, faceMs, fps, presence, onEnroll, onMyData, enrolling } = props
-  const { devices, activeId, onSelectDevice } = props
+  const { devices, activeId, onSelectDevice, demo } = props
   const on = state === 'on'
   return (
     <section className="panel camera-panel">
       <header className="panel-head">
         <h2>Camera</h2>
         <div className="panel-tools">
-          {on && <span className="live-badge">● LIVE</span>}
-          {enabled && devices.length > 1 && (
+          {on && !demo && <span className="live-badge">● LIVE</span>}
+          {demo && <span className="live-badge demo-badge">● SIMULATED</span>}
+          {!demo && enabled && devices.length > 1 && (
             <select
               className="camera-select"
               title="Camera"
@@ -46,15 +49,19 @@ export function CameraPanel(props: Props) {
               ))}
             </select>
           )}
-          <button className="chip-button" onClick={() => setEnabled(!enabled)}>
-            {enabled ? 'Turn off' : 'Turn on'}
-          </button>
+          {!demo && (
+            <button className="chip-button" onClick={() => setEnabled(!enabled)}>
+              {enabled ? 'Turn off' : 'Turn on'}
+            </button>
+          )}
         </div>
       </header>
-      <div className={`camera-view ${on ? 'on' : ''}`}>
+      <div className={`camera-view ${on ? 'on' : ''} ${demo ? 'demo' : ''}`}>
         <video ref={attachVideo} muted playsInline className="camera-video" />
+        {demo && <div className="demo-camera-label mono">Simulated visitor · no real face, no photo</div>}
         {on && <FaceOverlay faces={faces} />}
         {on && <div className="camera-scan" />}
+        {demo?.visitorLine && <div className="visitor-line">“{demo.visitorLine}”</div>}
         {!on && (
           <div className="camera-placeholder">
             {state === 'starting' && 'Starting camera …'}
@@ -69,7 +76,7 @@ export function CameraPanel(props: Props) {
           {presence.present ? (presence.known ? presence.label : 'Guest · nothing is stored') : 'Nobody in view'}
         </span>
         <span className="camera-foot-right">
-          {on && faceMs !== null && (
+          {on && !demo && faceMs !== null && (
             <span className="mono dim" title="Face analysis per frame / analysed frames per second">
               {faceMs} ms · {fps} fps
             </span>

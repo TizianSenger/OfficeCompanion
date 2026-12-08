@@ -52,4 +52,24 @@ class LocalOnlyGuardTest {
         assertThatThrownBy(() -> LocalOnlyGuard.requireLocal("STT", URI.create("http://192.168.1.50:8081")))
                 .hasMessageContaining("localhost");
     }
+
+    @Test
+    void googleGeminiOnlyWithExplicitOptIn() {
+        URI gemini = URI.create("https://generativelanguage.googleapis.com/v1beta/openai/");
+        assertThat(LocalOnlyGuard.requireLlmServer("LLM", gemini, true)).isEqualTo(gemini);
+        // ohne Freigabe aus der .env bleibt Google eine gesperrte Internetadresse
+        LocalOnlyGuard.setResolver(host -> new java.net.InetAddress[] {java.net.InetAddress.getByName("142.250.1.1")});
+        try {
+            assertThatThrownBy(() -> LocalOnlyGuard.requireLlmServer("LLM", gemini, false))
+                    .hasMessageContaining("internet address");
+            // die Freigabe gilt nur für Google, nicht für beliebige Internetadressen oder http
+            assertThatThrownBy(() -> LocalOnlyGuard.requireLlmServer("LLM", URI.create("https://api.example.com/v1/"), true))
+                    .hasMessageContaining("internet address");
+            assertThatThrownBy(() -> LocalOnlyGuard.requireLlmServer("LLM",
+                    URI.create("http://generativelanguage.googleapis.com/v1beta/openai/"), true))
+                    .hasMessageContaining("internet address");
+        } finally {
+            LocalOnlyGuard.setResolver(java.net.InetAddress::getAllByName);
+        }
+    }
 }

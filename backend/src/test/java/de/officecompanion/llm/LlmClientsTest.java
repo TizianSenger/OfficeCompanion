@@ -111,6 +111,28 @@ class LlmClientsTest {
     }
 
     @Test
+    void openAiKeepsGeminiThoughtSignatureAndBasePath() throws Exception {
+        try (var server = new FakeHttpServer((req, ex) -> FakeHttpServer.streamLines(ex, "text/event-stream", List.of(
+                "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"extra_content\":{\"google\":{\"thought_signature\":\"sig1\"}},"
+                        + "\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{}\"}}]}}]}",
+                "data: [DONE]")))) {
+            // Basisadresse mit Pfad wie bei Google: .../v1beta/openai/
+            var client = new OpenAiLlmClient(http, mapper, TestConfigs.llm(server.baseUrl().resolve("/v1beta/openai/"), "openai"));
+            var tools = List.of(ToolSpec.withString("get_weather", "Weather", "location", "Place"));
+            LlmClient.Result r = client.chat(List.of(ChatMessage.user("Weather?")), tools, d -> { }, new CancelToken());
+            ToolCall call = r.toolCalls().getFirst();
+            assertThat(call.extra().path("google").path("thought_signature").asText()).isEqualTo("sig1");
+            // Folgeanfrage mit dem Werkzeug-Ergebnis: Signatur muss unverändert zurückgehen
+            client.chat(List.of(ChatMessage.user("Weather?"), ChatMessage.assistantToolCalls("", r.toolCalls()),
+                    ChatMessage.toolResult(call, "Sunny")), tools, d -> { }, new CancelToken());
+            assertThat(server.requests).extracting(FakeHttpServer.Request::path)
+                    .containsOnly("/v1beta/openai/chat/completions");
+            JsonNode sent = mapper.readTree(server.requests.get(1).body()).path("messages").path(1).path("tool_calls").path(0);
+            assertThat(sent.path("extra_content").path("google").path("thought_signature").asText()).isEqualTo("sig1");
+        }
+    }
+
+    @Test
     void cancelStopsStreamEarly() throws Exception {
         var lines = new ArrayList<String>();
         for (int i = 0; i < 200; i++) {

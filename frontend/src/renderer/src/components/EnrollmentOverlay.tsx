@@ -1,9 +1,12 @@
-import type { EnrollmentMessage } from '../ws/protocol'
+import type { EnrollmentMessage, FaceBox } from '../ws/protocol'
+import { FaceOverlay } from './FaceOverlay'
 
 interface Props {
   enrollment: EnrollmentMessage
   onConsent: (yes: boolean) => void
   onCancel: () => void
+  /** Demo mode: show the simulated face during the capture (the camera panel is hidden behind the overlay) */
+  demoFaces?: FaceBox[]
 }
 
 const STEPS: { key: EnrollmentMessage['stage'][]; label: string }[] = [
@@ -23,7 +26,7 @@ function arrowFor(instruction: string | null): string {
 }
 
 /** Guides through getting to know someone: notice, yes/no, name, role, face capture. */
-export function EnrollmentOverlay({ enrollment: e, onConsent, onCancel }: Props) {
+export function EnrollmentOverlay({ enrollment: e, onConsent, onCancel, demoFaces }: Props) {
   const current = STEPS.findIndex((s) => s.key.includes(e.stage))
   const finished = e.stage === 'done' || e.stage === 'aborted'
 
@@ -81,6 +84,11 @@ export function EnrollmentOverlay({ enrollment: e, onConsent, onCancel }: Props)
 
         {e.stage === 'capture' && (
           <div className="enroll-capture">
+            {demoFaces && (
+              <div className="camera-view on demo enroll-preview">
+                <FaceOverlay faces={demoFaces} />
+              </div>
+            )}
             <div className="enroll-arrow">{arrowFor(e.instruction)}</div>
             <p className="enroll-big">{e.instruction}</p>
             <div className="progress">

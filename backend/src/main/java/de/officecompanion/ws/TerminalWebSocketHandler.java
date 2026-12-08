@@ -6,8 +6,12 @@ import de.officecompanion.api.PersonDataChanged;
 import de.officecompanion.dialog.ClientSink;
 import de.officecompanion.dialog.ConversationSession;
 import de.officecompanion.dialog.ConversationSessionFactory;
+import de.officecompanion.config.LocalOnlyGuard;
+import de.officecompanion.config.OfficeCompanionProperties;
+import de.officecompanion.demo.DemoFactory;
 import de.officecompanion.face.FaceService;
 import de.officecompanion.face.Identity;
+import de.officecompanion.face.Vision;
 import de.officecompanion.face.VisionSession;
 import de.officecompanion.process.ServiceStatusChanged;
 import de.officecompanion.process.ServiceSupervisor;
@@ -19,8 +23,11 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.BinaryMessage;
@@ -44,14 +51,24 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
     private final ServiceSupervisor supervisor;
     private final FaceService faces;
     private final WebRelay relay;
+    private final DemoFactory demo;
+    /** Hinweis, wenn das Sprachmodell (nur zum Testen) bei Google läuft; sonst null. */
+    private final String cloudNotice;
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
 
-    private record Connection(WebSocketSession socket, ConversationSession conversation, VisionSession vision,
-                              WebRelay.Frontend relay) {
+    /** @param demo im Demo-Modus Simulation und Drehbuch, sonst null */
+    private record Connection(WebSocketSession socket, ConversationSession conversation, Vision vision,
+                              WebRelay.Frontend relay, DemoFactory.Session demo) {
     }
 
     public TerminalWebSocketHandler(ObjectMapper objectMapper, ConversationSessionFactory conversations,
-                                    ServiceSupervisor supervisor, FaceService faces, WebRelay relay) {
+                                    ServiceSupervisor supervisor, FaceService faces, WebRelay relay, DemoFactory demo,
+                                    OfficeCompanionProperties props, @Value("${OC_CLOUD_LLM:false}") boolean cloudLlm) {
+        this.cloudNotice = cloudLlm && LocalOnlyGuard.isGoogleGemini(props.llm().baseUrl())
+                ? "Test setup: the language model runs in the cloud (Google Gemini, " + props.llm().model()
+                        + "). What is said leaves this computer – for testing and demos only."
+                : null;
+        this.demo = demo;
         this.relay = relay;
         this.faces = faces;
         this.objectMapper = objectMapper;
@@ -63,10 +80,13 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
     public void afterConnectionEstablished(WebSocketSession session) {
         // Thread-sicher: LLM-Text und TTS-Audio werden aus verschiedenen Threads gesendet.
         var socket = new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, SEND_BUFFER_LIMIT_BYTES);
+        // Im Demo-Modus sieht das Drehbuch alle Nachrichten an die App (wann der Assistent fertig ist usw.).
+        AtomicReference<Consumer<ServerMessage>> observer = new AtomicReference<>(m -> { });
         var conversation = conversations.create(new ClientSink() {
             @Override
             public void send(ServerMessage message) {
                 TerminalWebSocketHandler.this.send(socket, message);
+                observer.get().accept(message);
             }
 
             @Override
@@ -74,10 +94,11 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
                 TerminalWebSocketHandler.this.sendAudio(socket, turnId, wav);
             }
         });
-        var vision = new VisionSession(faces, new VisionSession.Listener() {
+        var visionListener = new VisionSession.Listener() {
             @Override
             public void send(ServerMessage message) {
                 TerminalWebSocketHandler.this.send(socket, message);
+                observer.get().accept(message);
             }
 
             @Override
@@ -94,13 +115,22 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
             public void onIdentityChanged(Identity identity) {
                 conversation.onPersonChanged(identity);
             }
-        });
+        };
+        DemoFactory.Session demoSession = null;
+        Vision vision;
+        if (demo.active()) {
+            demoSession = demo.start(conversation, visionListener, message -> send(socket, message));
+            observer.set(demoSession::observe);
+            vision = demoSession.vision();
+        } else {
+            vision = new VisionSession(faces, visionListener);
+        }
         conversation.setFaceCapture(vision);
         // Internetabfragen (Wetter) laufen über die zuletzt verbundene App.
         WebRelay.Frontend relayFrontend = (id, url) -> send(socket, new ServerMessage.WebFetch(id, url));
         relay.attach(relayFrontend);
-        connections.put(session.getId(), new Connection(socket, conversation, vision, relayFrontend));
-        log.info("Frontend connected (session {})", session.getId());
+        connections.put(session.getId(), new Connection(socket, conversation, vision, relayFrontend, demoSession));
+        log.info("Frontend connected (session {}{})", session.getId(), demo.active() ? ", demo mode" : "");
     }
 
     @Override
@@ -122,6 +152,9 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
                 send(c.socket(), new ServerMessage.Welcome(session.getId(), SERVER_VERSION));
                 send(c.socket(), new ServerMessage.Services(supervisor.statuses()));
                 send(c.socket(), c.conversation().status());
+                if (cloudNotice != null) {
+                    send(c.socket(), new ServerMessage.Notice(cloudNotice));
+                }
             }
             case ClientMessage.Ping ping -> send(c.socket(), new ServerMessage.Pong(ping.ts()));
             case ClientMessage.UserText userText -> c.conversation().onUserText(userText.text());
@@ -180,6 +213,9 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
         Connection c = connections.remove(session.getId());
         if (c != null) {
             relay.detach(c.relay());
+            if (c.demo() != null) {
+                c.demo().close();
+            }
             c.vision().close();
             c.conversation().close();
         }

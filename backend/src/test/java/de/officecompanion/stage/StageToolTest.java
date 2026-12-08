@@ -58,4 +58,16 @@ class StageToolTest {
         assertThatThrownBy(() -> StageTool.parse(Map.of("title", "T", "columns", List.of("A"), "rows", List.of())))
                 .hasMessageContaining("at least one row");
     }
+
+    @Test
+    void rowsAsObjectsOrTextAreReadToo() {
+        var objects = StageTool.parse(Map.of("title", "Population", "columns", List.of("City", "Population"),
+                "rows", List.of(Map.of("City", "Berlin", "Population", 3.85), Map.of("city", "Hamburg", "population", "1.9"))));
+        assertThat(objects.rows()).containsExactly(List.of("Berlin", 3.85), List.of("Hamburg", 1.9));
+        assertThat(objects.series()).containsExactly("Population");
+
+        var text = StageTool.parse(Map.of("title", "Population", "columns", List.of("City", "Population"),
+                "rows", List.of("Berlin, 3.85", "Munich | 1.49", "Cologne: 1,08")));
+        assertThat(text.rows()).containsExactly(List.of("Berlin", 3.85), List.of("Munich", 1.49), List.of("Cologne", 1.08));
+    }
 }

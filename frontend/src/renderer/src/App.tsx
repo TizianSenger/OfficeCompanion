@@ -116,14 +116,23 @@ function Terminal() {
           </h1>
         </div>
         <div className="topbar-right">
-          <span className={`indicator ${micOn ? 'mic-on' : 'off'}`}>
-            <span className="dot" />
-            {micOn ? 'Microphone on' : a.micMuted ? 'Microphone muted' : 'Microphone off'}
-          </span>
-          <span className={`indicator ${cameraOn ? 'camera-on' : 'off'}`}>
-            <span className="dot" />
-            {cameraOn ? 'Camera active' : a.camera.state === 'none' ? 'No camera' : 'Camera off'}
-          </span>
+          {a.demo.active ? (
+            <span className="indicator demo-indicator" title="Started with start.bat -Demo">
+              <span className="dot" />
+              Demo mode · simulated visitor
+            </span>
+          ) : (
+            <>
+              <span className={`indicator ${micOn ? 'mic-on' : 'off'}`}>
+                <span className="dot" />
+                {micOn ? 'Microphone on' : a.micMuted ? 'Microphone muted' : 'Microphone off'}
+              </span>
+              <span className={`indicator ${cameraOn ? 'camera-on' : 'off'}`}>
+                <span className="dot" />
+                {cameraOn ? 'Camera active' : a.camera.state === 'none' ? 'No camera' : 'Camera off'}
+              </span>
+            </>
+          )}
           <span className={`indicator link ${a.connection}`}>
             <span className="dot" />
             {a.connection === 'open' ? 'Connected' : a.connection === 'connecting' ? 'Connecting …' : 'Offline'}
@@ -140,6 +149,12 @@ function Terminal() {
 
       <main className="layout">
         <section className={`stage ${a.stage.length > 0 ? 'with-cards' : ''}`}>
+          {a.demo.active && a.demo.caption && (
+            <div className="demo-caption">
+              <span className="demo-caption-tag mono">DEMO</span>
+              {a.demo.caption}
+            </div>
+          )}
           <AiCore mode={mode} gaze={gaze} />
           <div className={`stage-status activity-${a.activity.toLowerCase()}`}>
             <span className="status-label">{a.connection === 'open' ? ACTIVITY_LABEL[a.activity] : 'Offline'}</span>
@@ -156,9 +171,11 @@ function Terminal() {
                 Stop
               </button>
             )}
-            <button className="neon-button" onClick={a.toggleMute} disabled={a.micState !== 'on'}>
-              {a.micMuted ? 'Unmute' : 'Mute'}
-            </button>
+            {!a.demo.active && (
+              <button className="neon-button" onClick={a.toggleMute} disabled={a.micState !== 'on'}>
+                {a.micMuted ? 'Unmute' : 'Mute'}
+              </button>
+            )}
           </div>
           {a.services
             .filter((s) => s.state === 'ERROR' && (s.name === 'llm' || s.name === 'stt' || s.name === 'tts'))
@@ -199,6 +216,7 @@ function Terminal() {
             devices={a.camera.devices}
             activeId={a.camera.activeId}
             onSelectDevice={a.camera.selectDevice}
+            demo={a.demo.active ? { visitorLine: a.demo.visitorLine } : undefined}
           />
 
           <section className="panel chat-panel">
@@ -221,7 +239,14 @@ function Terminal() {
         </aside>
       </main>
 
-      {a.enrollment && <EnrollmentOverlay enrollment={a.enrollment} onConsent={a.answerConsent} onCancel={a.cancelEnrollment} />}
+      {a.enrollment && (
+        <EnrollmentOverlay
+          enrollment={a.enrollment}
+          onConsent={a.answerConsent}
+          onCancel={a.cancelEnrollment}
+          demoFaces={a.demo.active ? a.faces : undefined}
+        />
+      )}
       {a.myData && a.presence.known && (
         <MyDataPanel data={a.myData} onDelete={a.deleteMyMemory} onForget={a.forgetMe} onClose={a.closeMyData} />
       )}

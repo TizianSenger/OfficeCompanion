@@ -343,6 +343,9 @@ $provider = "$(Get-Setting $config $defaults 'llm.provider')"
 $llmUrl = "$(Get-Setting $config $defaults 'llm.base-url')".TrimEnd('/')
 if ($Bundle) {
     # Bundle: Ollama und Sprachmodelle gehören nicht hinein
+} elseif ($env:OC_CLOUD_LLM -eq '1') {
+    # Entwicklungsrechner mit Google-Key in der .env: kein Ollama nötig
+    Write-Step "Language model: Google Gemini ($env:OFFICECOMPANION_LLM_MODEL, from .env - for testing only)"
 } elseif (-not (Test-LocalUrl $llmUrl) -and -not (Test-HttpOk "$llmUrl/api/version") -and -not (Test-HttpOk "$llmUrl/v1/models")) {
     # Sprachmodell auf einem anderen Rechner, der gerade nicht antwortet: hier nichts installieren
     Write-Step "Language model on another computer: $llmUrl"

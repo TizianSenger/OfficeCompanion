@@ -2116,3 +2116,100 @@ canvas.face-overlay {
     flex-basis: 22%;
   }
 }
+/* ---- Demo-Modus (start.bat -Demo) ------------------------------------------------------------ */
+
+.indicator.demo-indicator {
+  color: var(--warn);
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(251, 191, 36, 0.1);
+}
+
+.indicator.demo-indicator .dot {
+  box-shadow: 0 0 8px var(--warn);
+  animation: pulse 1.6s infinite;
+}
+
+/* Was gerade gezeigt wird – oben über der KI, gut lesbar für Vorführung und Bildschirmvideo */
+.demo-caption {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  max-width: min(92%, 900px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--text);
+  background: rgba(10, 12, 32, 0.82);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.18);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  animation: demo-caption-in 0.5s ease-out;
+}
+
+.demo-caption-tag {
+  flex: none;
+  padding: 2px 8px;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: #120c00;
+  background: var(--warn);
+}
+
+@keyframes demo-caption-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+
+.live-badge.demo-badge {
+  color: var(--warn);
+  text-shadow: 0 0 8px var(--warn);
+}
+
+/* Simulierte Kamera: dunkler Raum mit Raster statt Videobild */
+.camera-view.demo {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(34, 211, 238, 0.08), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(120, 140, 255, 0.06) 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(90deg, rgba(120, 140, 255, 0.06) 0 1px, transparent 1px 32px),
+    #02030a;
+}
+
+.demo-camera-label {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+/* Was die simulierte Besucherin gerade sagt */
+.visitor-line {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  z-index: 3;
+  padding: 6px 10px;
+  font-size: 14px;
+  color: #fff;
+  background: rgba(168, 85, 247, 0.28);
+  border-left: 3px solid var(--violet);
+  backdrop-filter: blur(4px);
+}
+
+/* Demo: simuliertes Gesicht in der Aufnahme-Karte, damit man die Kopfdrehung sieht */
+.camera-view.enroll-preview {
+  width: 320px;
+  max-width: 100%;
+  margin: 0 auto 12px;
+}

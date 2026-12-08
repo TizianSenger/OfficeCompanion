@@ -3,7 +3,9 @@ package de.officecompanion.memory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.officecompanion.config.OfficeCompanionProperties;
+import de.officecompanion.llm.OpenAiEndpoints;
 import java.io.IOException;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -33,10 +35,10 @@ public class EmbeddingClient {
         var llm = props.llm();
         String model = props.memory().embeddingModel();
         boolean ollama = "ollama".equalsIgnoreCase(llm.provider());
-        String path = ollama ? "/api/embed" : "/v1/embeddings";
+        URI uri = ollama ? llm.baseUrl().resolve("/api/embed") : OpenAiEndpoints.resolve(llm.baseUrl(), "embeddings");
         String body = mapper.writeValueAsString(ollama ? Map.of("model", model, "input", text, "keep_alive", "30m")
                 : Map.of("model", model, "input", text));
-        var builder = HttpRequest.newBuilder(llm.baseUrl().resolve(path))
+        var builder = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(60))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));

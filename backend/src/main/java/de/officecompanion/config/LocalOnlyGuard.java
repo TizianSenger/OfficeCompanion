@@ -65,6 +65,25 @@ public final class LocalOnlyGuard {
         return uri;
     }
 
+    /** Einzige erlaubte Cloud-Adresse: die OpenAI-kompatible Schnittstelle von Google Gemini. */
+    public static final String GOOGLE_GEMINI_HOST = "generativelanguage.googleapis.com";
+
+    /**
+     * Sprachmodell: dieser Rechner oder das lokale Netz – oder Google Gemini, aber nur mit ausdrücklicher
+     * Freigabe {@code OC_CLOUD_LLM=1}. Die setzt nur start.bat, wenn in der .env des Entwicklungsrechners ein
+     * Google-Key steht (zum Testen und für die Demo); über die Einstellungen lässt sie sich nicht einschalten.
+     */
+    public static URI requireLlmServer(String what, URI uri, boolean cloudAllowed) {
+        if (cloudAllowed && isGoogleGemini(uri)) {
+            return uri;
+        }
+        return requireLocalNetwork(what, uri);
+    }
+
+    public static boolean isGoogleGemini(URI uri) {
+        return "https".equalsIgnoreCase(uri.getScheme()) && GOOGLE_GEMINI_HOST.equalsIgnoreCase(uri.getHost());
+    }
+
     /** Loopback, private IPv4-Bereiche (10/8, 172.16/12, 192.168/16), Link-local, IPv6 ULA (fc00::/7). */
     public static boolean isLocalNetwork(InetAddress a) {
         if (a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress()) {

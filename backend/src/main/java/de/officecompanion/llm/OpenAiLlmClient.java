@@ -57,6 +57,7 @@ public class OpenAiLlmClient implements LlmClient {
         String id;
         String name = "";
         final StringBuilder args = new StringBuilder();
+        JsonNode extra;
     }
 
     /** Server/Modelle ohne Werkzeugunterstützung antworten mit HTTP 400 – dann ohne Werkzeuge weiter. */
@@ -101,6 +102,9 @@ public class OpenAiLlmClient implements LlmClient {
                     if (tc.hasNonNull("id")) {
                         p.id = tc.get("id").asText();
                     }
+                    if (tc.hasNonNull("extra_content")) {
+                        p.extra = tc.get("extra_content"); // Gemini: thought_signature, muss zurückgeschickt werden
+                    }
                     JsonNode fn = tc.path("function");
                     if (fn.hasNonNull("name")) {
                         p.name += fn.get("name").asText();
@@ -125,7 +129,7 @@ public class OpenAiLlmClient implements LlmClient {
             } catch (IOException e) {
                 args = Map.of();
             }
-            calls.add(new ToolCall(p.id != null ? p.id : "call_" + (calls.size() + 1), p.name, args));
+            calls.add(new ToolCall(p.id != null ? p.id : "call_" + (calls.size() + 1), p.name, args, p.extra));
         }
         return new Result(full.toString(), calls);
     }
@@ -144,6 +148,9 @@ public class OpenAiLlmClient implements LlmClient {
                     ObjectNode call = tc.addObject();
                     call.put("id", c.id());
                     call.put("type", "function");
+                    if (c.extra() != null) {
+                        call.set("extra_content", c.extra());
+                    }
                     ObjectNode fn = call.putObject("function");
                     fn.put("name", c.name());
                     fn.put("arguments", mapper.writeValueAsString(c.arguments()));
@@ -160,8 +167,13 @@ public class OpenAiLlmClient implements LlmClient {
         body.put("temperature", config.temperature());
         body.put("max_tokens", config.maxTokens());
         if (config.disableThinking()) {
-            body.put("reasoning_effort", "none");                                  // Ollama /v1, OpenAI-Stil
-            body.putObject("chat_template_kwargs").put("enable_thinking", false);   // llama.cpp / vLLM (Qwen)
+            if (OpenAiEndpoints.isGoogle(config.baseUrl())) {
+                // Gemini: "none" geht nur bei 2.5-Modellen, ab Gemini 3 ist "minimal" die niedrigste Stufe.
+                body.put("reasoning_effort", "minimal");
+            } else {
+                body.put("reasoning_effort", "none");                                  // Ollama /v1, OpenAI-Stil
+                body.putObject("chat_template_kwargs").put("enable_thinking", false);   // llama.cpp / vLLM (Qwen)
+            }
         }
         if (config.extraBody() != null) {
             config.extraBody().forEach((k, v) -> body.set(k, mapper.valueToTree(v)));
@@ -170,7 +182,7 @@ public class OpenAiLlmClient implements LlmClient {
     }
 
     private HttpRequest post(ObjectNode body, Duration timeout) throws IOException {
-        var builder = HttpRequest.newBuilder(config.baseUrl().resolve("/v1/chat/completions"))
+        var builder = HttpRequest.newBuilder(OpenAiEndpoints.resolve(config.baseUrl(), "chat/completions"))
                 .timeout(timeout)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body), StandardCharsets.UTF_8));

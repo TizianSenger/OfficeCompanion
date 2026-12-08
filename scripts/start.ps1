@@ -4,7 +4,8 @@
 #   3. Die App starten. Sie führt die Einrichtung aus (scripts\setup.ps1: Werkzeuge und Modelle
 #      prüfen/laden, mit Fortschritt im Fenster), startet dann das Backend, das Backend whisper-server
 #      und Piper. Nach Änderungen in den Einstellungen wiederholt die App das.
-param([switch]$SkipSetup)
+#   -Demo: Demo-Modus – eine simulierte Besucherin statt Kamera und Mikrofon (eigene, leere Datenbank).
+param([switch]$SkipSetup, [switch]$Demo)
 . (Join-Path $PSScriptRoot 'lib.ps1')
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 Initialize-Proxy
@@ -144,6 +145,14 @@ if (-not (Test-Path $electron)) { throw "Electron is missing ($electron) - run n
 $env:OC_HOME = $runtime
 $env:OC_BACKEND_JAR = $jar
 $env:OC_JAVA = $javaExe
+if ($Demo) {
+    $env:OC_DEMO = '1'
+    Write-Ok 'Demo mode: a simulated visitor instead of camera and microphone (separate, empty database).'
+} else {
+    Remove-Item Env:\OC_DEMO -ErrorAction SilentlyContinue
+}
+# Nur Entwicklungsrechner: Google Gemini statt Ollama, wenn in der .env ein Key steht (siehe .env.example)
+Enable-GeminiFromDotEnv $root | Out-Null
 # VS-Code-Terminals setzen ELECTRON_RUN_AS_NODE – dann öffnet electron.exe kein Fenster.
 Remove-Item Env:\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
 Start-Process -FilePath $electron -ArgumentList '.' -WorkingDirectory $frontendDir | Out-Null

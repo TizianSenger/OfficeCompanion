@@ -58,6 +58,10 @@ export type ServerMessage =
   /** Grafische Aufbereitung für die Bühne neben der KI. */
   | { type: 'stage'; turnId: number; id: string; card: StageCard }
   | { type: 'stage_clear' }
+  /** Demo-Modus: was gerade gezeigt wird. */
+  | { type: 'demo'; caption: string }
+  /** Demo-Modus: die simulierte Besucherin spricht (WAV als Base64, mit rate abspielen). */
+  | { type: 'demo_speech'; text: string; audio: string; rate: number }
 
 export type EnrollmentStage = 'consent' | 'name' | 'confirm_name' | 'role' | 'capture' | 'done' | 'aborted'
 
