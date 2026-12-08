@@ -51,7 +51,7 @@ public class FaceService {
         Path rec = dir.resolve(face.recognizerFile());
         for (Path p : List.of(det, rec)) {
             if (!Files.isRegularFile(p)) {
-                throw new IllegalStateException("Gesichtsmodell fehlt: " + p + " – bitte start.bat ausführen, das lädt es herunter.");
+                throw new IllegalStateException("Face model missing: " + p + " – please run start.bat, it downloads it.");
             }
         }
         var env = OrtEnvironment.getEnvironment();

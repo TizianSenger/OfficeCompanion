@@ -27,7 +27,7 @@ class WhisperCppClientTest {
             var req = server.requests.getFirst();
             assertThat(req.path()).isEqualTo("/inference");
             assertThat(req.contentType()).startsWith("multipart/form-data; boundary=");
-            assertThat(req.bodyText()).contains("name=\"language\"\r\n\r\nde", "name=\"file\"", "RIFF", "WAVEfmt ");
+            assertThat(req.bodyText()).contains("name=\"language\"\r\n\r\nen", "name=\"file\"", "RIFF", "WAVEfmt ");
         }
     }
 

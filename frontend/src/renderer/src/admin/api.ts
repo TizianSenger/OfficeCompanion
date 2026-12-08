@@ -76,7 +76,7 @@ export class AdminApi {
       body: body === undefined ? undefined : JSON.stringify(body)
     })
     if (!res.ok) {
-      let message = `Fehler ${res.status}`
+      let message = `Error ${res.status}`
       try {
         const err = (await res.json()) as { message?: string }
         if (err.message) message = err.message

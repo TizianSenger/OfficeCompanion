@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 public class PromptBuilder {
 
     private static final DateTimeFormatter DATE_TIME =
-            DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy, HH:mm 'Uhr'", Locale.GERMAN);
+            DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy, h:mm a", Locale.ENGLISH);
 
     private final OfficeCompanionProperties.Assistant assistant;
     private final Clock clock;
@@ -53,20 +53,20 @@ public class PromptBuilder {
                 .replace("{name}", assistant.name())
                 .replace("{datetime}", ZonedDateTime.now(clock).format(DATE_TIME));
         if (person != null && !person.known()) {
-            system += "\nVor dir steht ein Gast, den du nicht kennst. Du kennst seinen Namen nicht und "
-                    + "über Gäste wird nichts gespeichert. Wer möchte, dass du ihn wiedererkennst, kann "
-                    + "\"Lern mich kennen\" sagen.";
+            system += "\nYou are talking to a guest you don't know. You don't know their name and "
+                    + "nothing is stored about guests. Anyone who wants you to recognize them can say "
+                    + "\"Get to know me\".";
         } else if (person != null) {
             String who = person.name() + (role == null || role.isBlank() ? "" : " (" + role + ")");
-            var sb = new StringBuilder("\nVor dir steht ").append(who).append(". Sprich die Person mit Namen an, "
-                    + "wenn es natürlich passt.");
+            var sb = new StringBuilder("\nYou are talking to ").append(who).append(". Address them by name "
+                    + "when it feels natural.");
             if (memories != null && !memories.isEmpty()) {
-                sb.append("\nWas du über ").append(person.name()).append(" weißt (nur nutzen, wenn es zum Gespräch passt):");
+                sb.append("\nWhat you know about ").append(person.name()).append(" (only use it when it fits the conversation):");
                 memories.forEach(m -> sb.append("\n- ").append(m));
             }
-            sb.append("\nWenn ").append(person.name()).append(" dir etwas Wichtiges über sich erzählt oder dich bittet, "
-                    + "dir etwas zu merken, speichere es mit dem Werkzeug merke_dir (kurz, in der dritten Person). "
-                    + "Wenn du dich an etwas Früheres erinnern sollst, das oben nicht steht, nutze suche_erinnerung.");
+            sb.append("\nWhen ").append(person.name()).append(" tells you something important about themselves or asks you "
+                    + "to remember something, store it with the tool merke_dir (short, in the third person). "
+                    + "If you need to recall something from earlier that is not listed above, use suche_erinnerung.");
             system += sb;
         }
         var messages = new ArrayList<ChatMessage>(history.size() + 2);

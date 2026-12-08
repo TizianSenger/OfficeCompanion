@@ -143,7 +143,7 @@ public class AdminController {
                              @RequestBody PersonUpdate body) {
         auth.require(token);
         if (body.name() == null || body.name().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Der Name darf nicht leer sein.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The name must not be empty.");
         }
         persons.find(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         persons.update(id, body.name().strip(), body.role() == null ? null : body.role().strip());
@@ -169,7 +169,7 @@ public class AdminController {
         persons.find(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         String type = body.type() == null ? MemoryService.NOTE : body.type();
         if (!Set.of(MemoryService.FACT, MemoryService.NOTE).contains(type) || body.text() == null || body.text().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Typ fakt oder notiz und ein Text sind nötig.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Type fakt or notiz and a text are required.");
         }
         return Map.of("id", memory.remember(id, type, body.text()));
     }

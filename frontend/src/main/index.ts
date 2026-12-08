@@ -18,7 +18,7 @@ interface BootStatus {
   message: string
   log: string[]
 }
-const boot: BootStatus = { phase: 'backend', message: 'Starte …', log: [] }
+const boot: BootStatus = { phase: 'backend', message: 'Starting …', log: [] }
 let mainWindow: BrowserWindow | null = null
 let backend: BackendProcess | null = null
 let booting = false
@@ -196,27 +196,27 @@ async function bootSequence(): Promise<void> {
   try {
     boot.log = []
     if (backend) {
-      setBoot('backend', 'Starte neu …')
+      setBoot('backend', 'Restarting …')
       await backend.stop()
       backend = null
     }
     if (paths.setupScript) {
-      setBoot('setup', 'Einrichtung: prüfe Werkzeuge und Modelle …')
+      setBoot('setup', 'Setup: checking tools and models …')
       await runSetup(paths.setupScript, paths.home, bootLog)
     }
     if (await isBackendUp()) {
-      setBoot('ready', 'Backend läuft bereits')
+      setBoot('ready', 'Backend already running')
       return
     }
     if (!paths.backendJar) {
       // npm run dev ohne Jar: Backend wird separat gestartet (mvnw spring-boot:run).
-      setBoot('ready', 'Entwicklungsmodus – Backend separat starten')
+      setBoot('ready', 'Development mode – start the backend separately')
       return
     }
-    setBoot('backend', 'Starte Backend …')
+    setBoot('backend', 'Starting backend …')
     backend = new BackendProcess(paths.java, paths.backendJar, paths.home, databaseKey(paths.home))
     await backend.start(bootLog)
-    setBoot('ready', 'Bereit')
+    setBoot('ready', 'Ready')
   } catch (e) {
     setBoot('error', e instanceof Error ? e.message : String(e))
   } finally {

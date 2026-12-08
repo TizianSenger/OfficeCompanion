@@ -15,7 +15,7 @@ $procs = Get-CimInstance Win32_Process | Where-Object {
     $_.ProcessId -ne $PID -and ($patterns | Where-Object { $cmd -match $_ })
 }
 foreach ($p in $procs) {
-    Write-Host "Beende alte Instanz: $($p.Name) (PID $($p.ProcessId))"
+    Write-Host "Stopping old instance: $($p.Name) (PID $($p.ProcessId))"
     Stop-Process -Id $p.ProcessId -Force
 }
 exit 0

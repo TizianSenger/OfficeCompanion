@@ -7,22 +7,22 @@ interface Props {
 }
 
 const STEPS: { key: EnrollmentMessage['stage'][]; label: string }[] = [
-  { key: ['consent'], label: 'Einwilligung' },
+  { key: ['consent'], label: 'Consent' },
   { key: ['name', 'confirm_name'], label: 'Name' },
-  { key: ['role'], label: 'Rolle' },
-  { key: ['capture'], label: 'Gesicht' }
+  { key: ['role'], label: 'Role' },
+  { key: ['capture'], label: 'Face' }
 ]
 
 function arrowFor(instruction: string | null): string {
   if (!instruction) return '◉'
-  if (instruction.includes('links')) return '←'
-  if (instruction.includes('rechts')) return '→'
-  if (instruction.includes('oben')) return '↑'
-  if (instruction.includes('unten')) return '↓'
+  if (instruction.includes('left')) return '←'
+  if (instruction.includes('right')) return '→'
+  if (instruction.includes('up')) return '↑'
+  if (instruction.includes('down')) return '↓'
   return '◉'
 }
 
-/** Führt durch das Kennenlernen: Hinweistext, Ja/Nein, Name, Rolle, Gesichtsaufnahme. */
+/** Guides through getting to know someone: notice, yes/no, name, role, face capture. */
 export function EnrollmentOverlay({ enrollment: e, onConsent, onCancel }: Props) {
   const current = STEPS.findIndex((s) => s.key.includes(e.stage))
   const finished = e.stage === 'done' || e.stage === 'aborted'
@@ -31,10 +31,10 @@ export function EnrollmentOverlay({ enrollment: e, onConsent, onCancel }: Props)
     <div className="overlay">
       <div className="panel enroll-panel">
         <header className="panel-head">
-          <h2>Kennenlernen</h2>
+          <h2>Getting to know you</h2>
           {!finished && (
             <button className="chip-button" onClick={onCancel}>
-              Abbrechen
+              Cancel
             </button>
           )}
         </header>
@@ -53,13 +53,13 @@ export function EnrollmentOverlay({ enrollment: e, onConsent, onCancel }: Props)
         {e.stage === 'consent' && (
           <>
             <p className="enroll-notice">{e.notice}</p>
-            <p className="dim">Du kannst auch einfach „Ja“ oder „Nein“ sagen. Nur ein eindeutiges Ja zählt.</p>
+            <p className="dim">You can also simply say “yes” or “no”. Only a clear yes counts.</p>
             <div className="enroll-actions">
               <button className="neon-button" onClick={() => onConsent(true)}>
-                Ja, einverstanden
+                Yes, I agree
               </button>
               <button className="neon-button danger" onClick={() => onConsent(false)}>
-                Nein
+                No
               </button>
             </div>
           </>
@@ -67,15 +67,15 @@ export function EnrollmentOverlay({ enrollment: e, onConsent, onCancel }: Props)
 
         {(e.stage === 'name' || e.stage === 'confirm_name') && (
           <div className="enroll-ask">
-            <p className="enroll-big">{e.stage === 'name' ? 'Wie heißt du?' : `„${e.name}“ – stimmt das?`}</p>
-            <p className="dim">Sag es einfach – oder tippe es unten ins Nachrichtenfeld.</p>
+            <p className="enroll-big">{e.stage === 'name' ? "What's your name?" : `“${e.name}” – is that right?`}</p>
+            <p className="dim">Just say it – or type it into the message field below.</p>
           </div>
         )}
 
         {e.stage === 'role' && (
           <div className="enroll-ask">
-            <p className="enroll-big">Was ist deine Rolle hier im Büro?</p>
-            <p className="dim">Zum Beispiel „Entwicklerin“ oder „Teamleiter Vertrieb“.</p>
+            <p className="enroll-big">What's your role here in the office?</p>
+            <p className="dim">For example “developer” or “head of sales”.</p>
           </div>
         )}
 
@@ -87,22 +87,22 @@ export function EnrollmentOverlay({ enrollment: e, onConsent, onCancel }: Props)
               <div className="progress-bar" style={{ width: `${(e.progress / Math.max(1, e.total)) * 100}%` }} />
             </div>
             <p className="dim mono">
-              {e.progress} / {e.total} Aufnahmen · es werden keine Fotos gespeichert
+              {e.progress} / {e.total} captures · no photos are stored
             </p>
           </div>
         )}
 
         {e.stage === 'done' && (
           <div className="enroll-ask">
-            <p className="enroll-big ok">Willkommen, {e.name}!</p>
-            <p className="dim">Ab jetzt erkenne ich dich wieder. Mit „Vergiss mich“ löschst du jederzeit alles.</p>
+            <p className="enroll-big ok">Welcome, {e.name}!</p>
+            <p className="dim">From now on I'll recognize you. Say “forget me” at any time to delete everything.</p>
           </div>
         )}
 
         {e.stage === 'aborted' && (
           <div className="enroll-ask">
-            <p className="enroll-big">Abgebrochen</p>
-            <p className="dim">Es wurde nichts gespeichert.</p>
+            <p className="enroll-big">Cancelled</p>
+            <p className="dim">Nothing has been stored.</p>
           </div>
         )}
       </div>

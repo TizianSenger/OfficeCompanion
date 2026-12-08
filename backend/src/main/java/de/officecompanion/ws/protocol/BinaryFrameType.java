@@ -34,6 +34,6 @@ public enum BinaryFrameType {
                 return t;
             }
         }
-        throw new IllegalArgumentException("Unbekannter Binär-Frame-Typ: " + code);
+        throw new IllegalArgumentException("Unknown binary frame type: " + code);
     }
 }

@@ -14,12 +14,12 @@
     },
     "stt": {
       "model-file": "ggml-large-v3-turbo.bin",
-      "language": "de"
+      "language": "en"
     },
     "tts": {
       "engine": "piper",
       "piper": {
-        "voice": "de_DE-thorsten-high",
+        "voice": "en_US-lessac-high",
         "length-scale": 1.0
       }
     },

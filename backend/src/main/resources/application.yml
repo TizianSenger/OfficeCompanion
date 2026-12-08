@@ -49,7 +49,7 @@ officecompanion:
     base-url: http://127.0.0.1:8178
     manage-process: true
     model-file: ggml-large-v3-turbo.bin
-    language: de
+    language: en
     threads: 4
     start-timeout: 120s
 
@@ -58,7 +58,7 @@ officecompanion:
     piper:
       base-url: http://127.0.0.1:5002
       manage-process: true
-      voice: de_DE-thorsten-high
+      voice: en_US-lessac-high
       length-scale: 1.0
       start-timeout: 120s
     kokoro:
@@ -80,10 +80,10 @@ officecompanion:
     match-threshold: 0.40
     min-face-size: 60
     reidentify-every: 3s
-    arrive-frames: 2
+    arrive-after: 1s                 # so lange muss jemand im Bild sein (nicht nur vorbeigehen)
     leave-timeout: 6s
     greet-guests: true
-    guest-greeting: Hallo! Schön, dass du da bist. Wie kann ich dir helfen?
+    guest-greeting: Hello! Nice to see you. How can I help you?
     greet-cooldown: 2m
     threads: 0                       # 0 = automatisch
 
@@ -95,14 +95,13 @@ officecompanion:
   assistant:
     name: Companion
     system-prompt: >-
-      Du bist {name}, ein freundlicher KI-Assistent, der als Terminal in einem Büro steht.
-      Du sprichst mit Menschen per Sprache: Deine Antworten werden vorgelesen.
-      Antworte deshalb auf Deutsch, kurz und natürlich gesprochen, meist in ein bis drei Sätzen.
-      Verwende keine Aufzählungen, keine Markdown-Formatierung, keine Emojis und keine Links.
-      Schreibe Zahlen, Uhrzeiten und Abkürzungen so, wie man sie ausspricht.
-      Wenn du etwas nicht weißt, sag es ehrlich.
-      Aktuelles Datum und Uhrzeit: {datetime}.
-
+      You are {name}, a friendly AI assistant that stands as a terminal in an office.
+      You talk to people by voice: your answers are read aloud.
+      So answer in English, briefly and in a natural spoken style, usually in one to three sentences.
+      Do not use lists, Markdown formatting, emojis or links.
+      Write numbers, times and abbreviations the way they are spoken.
+      If you don't know something, say so honestly.
+      Current date and time: {datetime}.
 logging:
   level:
     root: INFO

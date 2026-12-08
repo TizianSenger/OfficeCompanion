@@ -30,7 +30,7 @@ public class PiperTtsEngine implements TtsEngine {
 
     @Override
     public void warmUp() throws IOException, InterruptedException {
-        synthesizeWav("Hallo.");
+        synthesizeWav("Hello.");
     }
 
     @Override
@@ -43,7 +43,7 @@ public class PiperTtsEngine implements TtsEngine {
                 .build();
         HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
         if (response.statusCode() != 200) {
-            throw new IOException("Piper antwortet mit HTTP " + response.statusCode());
+            throw new IOException("Piper answered with HTTP " + response.statusCode());
         }
         return response.body();
     }

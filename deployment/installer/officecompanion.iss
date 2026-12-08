@@ -1,9 +1,12 @@
 ﻿; officecompanion.iss - Setup für OfficeCompanion (Inno Setup 6), gebaut von deployment\build.ps1:
-;   ISCC.exe /DAppVersion=0.2.0 /DAppDir=...\build\OfficeCompanion /DOutputDir=...\dist /DIconFile=...\icon.ico officecompanion.iss
+;   ISCC.exe /DAppVersion=1.0.0 /DAppDir=...\build\OfficeCompanion /DOutputDir=...\dist /DIconFile=...\icon.ico
+;            [/DBundleDir=...\cache\bundle] officecompanion.iss
 ;
 ; Installiert für den aktuellen Benutzer (keine Administratorrechte) nach %LOCALAPPDATA%\Programs\OfficeCompanion.
-; Werkzeuge, Modelle und Daten liegen getrennt in %LOCALAPPDATA%\OfficeCompanion und werden beim
-; Deinstallieren nur auf Nachfrage gelöscht.
+; Mit BundleDir bringt das Setup Spracherkennung, Sprachausgabe und Gesichtsmodelle gleich mit – sie landen
+; im Datenordner %LOCALAPPDATA%\OfficeCompanion (tools\, models\), so dass beim ersten Start nichts aus
+; dem Internet geladen werden muss. Sprachmodelle (LLM) sind nie enthalten.
+; Die Oberfläche des Setups ist Englisch (wie die App).
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -42,14 +45,24 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
+#ifdef BundleDir
+; Mit Modellen ist das Setup mehrere GB groß: Inno Setup teilt es dann in Setup.exe + .bin-Dateien
+; (alle Dateien zusammen weitergeben).
+DiskSpanning=yes
+DiskSliceSize=max
+#endif
 
 [Languages]
-Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-de.AutoStart=Mit Windows starten
-de.RemoveData=Auch alle Daten von OfficeCompanion löschen?%n%n%1%n%nDazu gehören die Konfiguration, die heruntergeladenen Modelle und Werkzeuge sowie (ab späteren Versionen) die gespeicherten Personen und Erinnerungen.%n%n"Nein" behält sie für eine spätere Installation.
-de.FirstStart=Beim ersten Start lädt OfficeCompanion die Spracherkennung, die Sprachausgabe und die Modelle herunter (einige GB). Das dauert einmalig ein paar Minuten.
+en.AutoStart=Start with Windows
+en.RemoveData=Also delete all OfficeCompanion data?%n%n%1%n%nThis includes the configuration, the downloaded models and tools, and all stored people and memories.%n%n"No" keeps them for a later installation.
+#ifdef BundleDir
+en.FirstStart=Speech recognition, speech output and face recognition are included. The language model is not: choose one of the models installed in Ollama in the app under Settings.
+#else
+en.FirstStart=On first start OfficeCompanion downloads speech recognition, speech output and face recognition (several GB). The language model is not downloaded: choose one of the models installed in Ollama in the app under Settings.
+#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -62,6 +75,11 @@ Type: filesandordirs; Name: "{app}\locales"
 
 [Files]
 Source: "{#AppDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifdef BundleDir
+; Werkzeuge und Modelle direkt in den Datenordner (unkomprimiert: Modelle lassen sich kaum packen, der Build bleibt schnell)
+Source: "{#BundleDir}\tools\*"; DestDir: "{localappdata}\OfficeCompanion\tools"; Excludes: "uv-cache\*,*.part,.selftest-ok,.cuda-failed"; Flags: ignoreversion recursesubdirs createallsubdirs nocompression
+Source: "{#BundleDir}\models\*"; DestDir: "{localappdata}\OfficeCompanion\models"; Excludes: "*.part"; Flags: ignoreversion recursesubdirs createallsubdirs nocompression
+#endif
 
 [Icons]
 Name: "{userprograms}\OfficeCompanion"; Filename: "{app}\OfficeCompanion.exe"; IconFilename: "{app}\OfficeCompanion.ico"

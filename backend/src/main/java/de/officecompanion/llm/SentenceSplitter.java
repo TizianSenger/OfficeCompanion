@@ -9,15 +9,15 @@ import java.util.Set;
  * Zerlegt den gestreamten LLM-Text in vorlesbare Sätze, damit die Sprachausgabe schon nach dem
  * ersten fertigen Satz beginnen kann.
  *
- * <p>Ein Satz endet an . ! ? … oder einem Zeilenumbruch, gefolgt von Leerraum. Abkürzungen
- * ("z. B.", "Dr.") und Ordnungszahlen ("3. Mai") beenden keinen Satz. Ist der erste Satz sehr lang,
- * wird er früher an einem Komma geteilt, um die Latenz klein zu halten.
+ * <p>Ein Satz endet an . ! ? … oder einem Zeilenumbruch, gefolgt von Leerraum. Englische Abkürzungen
+ * ("e.g.", "Dr.", "Mr.") beenden keinen Satz, ebenso wenig Dezimalzahlen ("3.5"). Ist der erste Satz sehr
+ * lang, wird er früher an einem Komma geteilt, um die Latenz klein zu halten.
  */
 public final class SentenceSplitter {
 
     private static final Set<String> ABBREVIATIONS = Set.of(
-            "z", "b", "bzw", "ca", "dr", "prof", "nr", "str", "usw", "vgl", "evtl", "ggf", "inkl", "bspw",
-            "etc", "d", "h", "u", "a", "s", "o", "mio", "mrd", "hr", "fr", "tel", "abs", "min", "max", "sog");
+            "mr", "mrs", "ms", "dr", "prof", "st", "jr", "sr", "vs", "etc", "e", "i", "g", "inc", "ltd", "co", "corp",
+            "approx", "dept", "est", "no", "vol", "fig", "min", "max", "mt", "ft", "u", "s", "a", "p", "m");
     private static final int FIRST_CHUNK_SOFT_LIMIT = 50;
     private static final int MIN_SENTENCE_CHARS = 2;
 
@@ -40,7 +40,7 @@ public final class SentenceSplitter {
             if (c == '\n') {
                 boundary = true;
             } else if ((c == '.' || c == '!' || c == '?' || c == '…') && Character.isWhitespace(next)) {
-                boundary = c != '.' || !isAbbreviationOrOrdinal(start, i);
+                boundary = c != '.' || !isAbbreviation(start, i);
             } else if (!firstEmitted && (c == ',' || c == ';' || c == ':') && Character.isWhitespace(next)
                     && i - start >= FIRST_CHUNK_SOFT_LIMIT) {
                 boundary = true;
@@ -70,52 +70,20 @@ public final class SentenceSplitter {
         }
     }
 
-    /** Prüft das Wort vor dem Punkt an Position {@code dot}. */
-    private boolean isAbbreviationOrOrdinal(int sentenceStart, int dot) {
+    /** Prüft das Wort vor dem Punkt an Position {@code dot}: eine Abkürzung, auf die kleingeschrieben weitergeht? */
+    private boolean isAbbreviation(int sentenceStart, int dot) {
         int wordStart = dot;
-        while (wordStart > sentenceStart && Character.isLetterOrDigit(buffer.charAt(wordStart - 1))) {
+        while (wordStart > sentenceStart && Character.isLetter(buffer.charAt(wordStart - 1))) {
             wordStart--;
         }
-        String word = buffer.substring(wordStart, dot);
-        if (word.isEmpty()) {
+        String word = buffer.substring(wordStart, dot).toLowerCase(Locale.ENGLISH);
+        if (word.isEmpty() || !ABBREVIATIONS.contains(word)) {
             return false;
         }
-        if (word.chars().allMatch(Character::isDigit)) {
-            // "am 3. Mai" ist eine Ordnungszahl, "Das kostet 3." am Satzende dagegen nicht:
-            // Ordnungszahl nur, wenn danach ein Kleinbuchstabe oder ein Monatsname folgt.
-            return nextWordLooksLikeContinuation(dot);
+        // Einbuchstabige Wörter ("a", "I") nur als Abkürzung, wenn davor ein Punkt steht ("e.g.", "a.m.")
+        if (word.length() == 1 && (wordStart == 0 || buffer.charAt(wordStart - 1) != '.')) {
+            return false;
         }
-        return ABBREVIATIONS.contains(word.toLowerCase(Locale.GERMAN));
+        return true;
     }
-
-    private boolean nextWordLooksLikeContinuation(int dot) {
-        int i = dot + 1;
-        while (i < buffer.length() && Character.isWhitespace(buffer.charAt(i))) {
-            i++;
-        }
-        if (i >= buffer.length()) {
-            return true; // noch unklar: lieber warten (der Rest folgt im nächsten Stück)
-        }
-        char c = buffer.charAt(i);
-        if (Character.isLowerCase(c)) {
-            return true;
-        }
-        int end = i;
-        while (end < buffer.length() && end < i + 3 && Character.isLetter(buffer.charAt(end))) {
-            end++;
-        }
-        String prefix = buffer.substring(i, end).toLowerCase(Locale.GERMAN);
-        boolean wordComplete = end < buffer.length() || prefix.length() >= 3;
-        for (String month : MONTHS) {
-            // Ist das Wort noch nicht ganz da ("Ma"), reicht ein passender Anfang: lieber warten.
-            if (wordComplete ? prefix.equals(month) || prefix.length() == 3 && month.startsWith(prefix)
-                    : month.startsWith(prefix)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static final Set<String> MONTHS =
-            Set.of("jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez");
 }

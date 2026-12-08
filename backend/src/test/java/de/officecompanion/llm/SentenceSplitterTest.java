@@ -21,62 +21,57 @@ class SentenceSplitterTest {
 
     @Test
     void splitsAtSentenceEnds() {
-        assertThat(split("Hallo Anna! Wie geht es dir? Mir geht es gut.", 3))
-                .containsExactly("Hallo Anna!", "Wie geht es dir?", "Mir geht es gut.");
+        assertThat(split("Hello Anna! How are you? I'm fine.", 3))
+                .containsExactly("Hello Anna!", "How are you?", "I'm fine.");
     }
 
     @Test
     void keepsAbbreviationsTogether() {
-        assertThat(split("Das geht z. B. mit Dr. Müller. Danach Pause.", 2))
-                .containsExactly("Das geht z. B. mit Dr. Müller.", "Danach Pause.");
-    }
-
-    @Test
-    void ordinalBeforeMonthIsNoSentenceEnd() {
-        assertThat(split("Das Treffen ist am 3. Mai. Bitte pünktlich.", 4))
-                .containsExactly("Das Treffen ist am 3. Mai.", "Bitte pünktlich.");
-    }
-
-    @Test
-    void ordinalSurvivesEveryChunkSize() {
-        for (int chunk = 1; chunk <= 8; chunk++) {
-            assertThat(split("Wir sehen uns am 12. Dezember. Bis dann.", chunk)).as("Stückgröße %d", chunk)
-                    .containsExactly("Wir sehen uns am 12. Dezember.", "Bis dann.");
+        for (int chunk = 1; chunk <= 6; chunk++) {
+            assertThat(split("Ask Dr. Miller, e.g. tomorrow at 9 a.m. today. Then take a break.", chunk))
+                    .as("chunk %d", chunk)
+                    .containsExactly("Ask Dr. Miller, e.g. tomorrow at 9 a.m. today.", "Then take a break.");
         }
     }
 
     @Test
     void numberAtSentenceEndSplits() {
-        assertThat(split("Die Antwort ist 42. Noch Fragen?", 5))
-                .containsExactly("Die Antwort ist 42.", "Noch Fragen?");
+        assertThat(split("The answer is 42. Any questions?", 5))
+                .containsExactly("The answer is 42.", "Any questions?");
+    }
+
+    @Test
+    void singleLetterWordAtSentenceEndSplits() {
+        assertThat(split("Nobody knows it better than I. Then again, who knows?", 4))
+                .containsExactly("Nobody knows it better than I.", "Then again, who knows?");
     }
 
     @Test
     void decimalNumbersStayIntact() {
-        assertThat(split("Es sind 3.5 Grad. Kalt.", 1)).containsExactly("Es sind 3.5 Grad.", "Kalt.");
+        assertThat(split("It is 3.5 degrees. Cold.", 1)).containsExactly("It is 3.5 degrees.", "Cold.");
     }
 
     @Test
     void longFirstSentenceIsCutAtComma() {
-        String first = "Das ist ein ziemlich langer erster Satz mit sehr vielen Wörtern, der einfach nicht aufhört";
-        List<String> parts = split(first + ", bis er irgendwann endet. Zweiter Satz, kurz, mit Kommas.", 4);
+        String first = "This is a rather long first sentence with very many words in it, which simply does not stop";
+        List<String> parts = split(first + ", until it finally ends. Second sentence, short, with commas.", 4);
         // erst nach mindestens 50 Zeichen wird am Komma geteilt
-        assertThat(parts.get(0)).endsWith("Wörtern,");
-        assertThat(parts).last().isEqualTo("Zweiter Satz, kurz, mit Kommas.");
+        assertThat(parts.get(0)).endsWith("words in it,");
+        assertThat(parts).last().isEqualTo("Second sentence, short, with commas.");
     }
 
     @Test
     void shortFirstSentenceIsNotCutAtComma() {
-        assertThat(split("Ja, gerne. Was brauchst du?", 3)).containsExactly("Ja, gerne.", "Was brauchst du?");
+        assertThat(split("Yes, sure. What do you need?", 3)).containsExactly("Yes, sure.", "What do you need?");
     }
 
     @Test
     void flushReturnsRestWithoutPunctuation() {
-        assertThat(split("Ein Satz ohne Punkt", 3)).containsExactly("Ein Satz ohne Punkt");
+        assertThat(split("A sentence without a period", 3)).containsExactly("A sentence without a period");
     }
 
     @Test
     void ignoresFragmentsWithoutLetters() {
-        assertThat(split("Gut. … ", 2)).containsExactly("Gut.");
+        assertThat(split("Good. … ", 2)).containsExactly("Good.");
     }
 }

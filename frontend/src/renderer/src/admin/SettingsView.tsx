@@ -5,15 +5,54 @@ import { MemoryAdmin } from './MemoryAdmin'
 type Tab = 'llm' | 'speech' | 'assistant' | 'face' | 'memory' | 'system'
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'llm', label: 'Sprachmodell' },
-  { id: 'speech', label: 'Sprache' },
-  { id: 'assistant', label: 'Assistent' },
-  { id: 'face', label: 'Gesichtserkennung' },
-  { id: 'memory', label: 'Gedächtnis' },
+  { id: 'llm', label: 'Language model' },
+  { id: 'speech', label: 'Speech' },
+  { id: 'assistant', label: 'Assistant' },
+  { id: 'face', label: 'Face recognition' },
+  { id: 'memory', label: 'Memory' },
   { id: 'system', label: 'System' }
 ]
 
-/** Einstellungen und Gedächtnisverwaltung – nur mit Admin-PIN. */
+type Option = { value: string; label: string }
+
+/** The app works in English only – speech recognition is English or auto-detect. */
+const STT_LANGUAGES: Option[] = [
+  { value: 'en', label: 'English' },
+  { value: 'auto', label: 'Auto-detect accent (answers stay English)' }
+]
+
+const WHISPER_MODELS: Option[] = [
+  { value: 'ggml-large-v3-turbo.bin', label: 'large-v3-turbo – best quality (1.6 GB, recommended with GPU)' },
+  { value: 'ggml-large-v3-turbo-q8_0.bin', label: 'large-v3-turbo q8 – nearly as good, smaller (0.9 GB)' },
+  { value: 'ggml-large-v3-turbo-q5_0.bin', label: 'large-v3-turbo q5 – smaller (0.6 GB)' },
+  { value: 'ggml-medium.en.bin', label: 'medium.en – English only (1.5 GB)' },
+  { value: 'ggml-small.en.bin', label: 'small.en – English only, fast on CPU (0.5 GB)' },
+  { value: 'ggml-base.en.bin', label: 'base.en – English only, very fast (0.15 GB)' },
+  { value: 'ggml-tiny.en.bin', label: 'tiny.en – English only, fastest, lowest quality (0.08 GB)' }
+]
+
+const PIPER_VOICES: Option[] = [
+  { value: 'en_US-lessac-high', label: 'Lessac (US, female) – high quality' },
+  { value: 'en_US-lessac-medium', label: 'Lessac (US, female) – medium, faster' },
+  { value: 'en_US-ryan-high', label: 'Ryan (US, male) – high quality' },
+  { value: 'en_US-amy-medium', label: 'Amy (US, female)' },
+  { value: 'en_US-libritts_r-medium', label: 'LibriTTS-R (US, varied)' },
+  { value: 'en_GB-alan-medium', label: 'Alan (GB, male)' },
+  { value: 'en_GB-jenny_dioco-medium', label: 'Jenny (GB, female)' },
+  { value: 'en_GB-northern_english_male-medium', label: 'Northern English (GB, male)' }
+]
+
+const KOKORO_VOICES: Option[] = [
+  { value: 'af_heart', label: 'Heart (US, female)' },
+  { value: 'af_bella', label: 'Bella (US, female)' },
+  { value: 'af_nicole', label: 'Nicole (US, female)' },
+  { value: 'am_adam', label: 'Adam (US, male)' },
+  { value: 'am_michael', label: 'Michael (US, male)' },
+  { value: 'bf_emma', label: 'Emma (GB, female)' },
+  { value: 'bm_george', label: 'George (GB, male)' }
+]
+
+/** Settings and memory management – admin PIN required. */
 export function SettingsView({ onClose }: { onClose: () => void }) {
   const api = useMemo(() => new AdminApi(), [])
   const [loggedIn, setLoggedIn] = useState(false)
@@ -27,9 +66,9 @@ export function SettingsView({ onClose }: { onClose: () => void }) {
     <div className="overlay settings-overlay">
       <div className="panel settings-panel">
         <header className="panel-head">
-          <h2>Einstellungen</h2>
+          <h2>Settings</h2>
           <button className="chip-button" onClick={close}>
-            Schließen
+            Close
           </button>
         </header>
         {loggedIn ? <SettingsTabs api={api} onLoggedOut={() => setLoggedIn(false)} /> : <PinGate api={api} onOk={() => setLoggedIn(true)} />}
@@ -61,7 +100,7 @@ function PinGate({ api, onOk }: { api: AdminApi; onOk: () => void }) {
         await api.login(pin)
       } else {
         if (pin !== repeat) {
-          setError('Die PINs stimmen nicht überein.')
+          setError('The PINs do not match.')
           return
         }
         await api.setup(pin)
@@ -73,11 +112,11 @@ function PinGate({ api, onOk }: { api: AdminApi; onOk: () => void }) {
     }
   }
 
-  if (pinSet === null) return <p className="dim">{error ?? 'Lade …'}</p>
+  if (pinSet === null) return <p className="dim">{error ?? 'Loading …'}</p>
   return (
     <form className="pin-gate" onSubmit={submit}>
-      <p className="pin-title">{pinSet ? 'Admin-PIN eingeben' : 'Admin-PIN festlegen'}</p>
-      {!pinSet && <p className="dim">Die PIN schützt Einstellungen und das Gedächtnis aller Personen. 4–12 Ziffern.</p>}
+      <p className="pin-title">{pinSet ? 'Enter admin PIN' : 'Set admin PIN'}</p>
+      {!pinSet && <p className="dim">The PIN protects the settings and everyone's memory. 4–12 digits.</p>}
       <input
         type="password"
         inputMode="numeric"
@@ -93,19 +132,19 @@ function PinGate({ api, onOk }: { api: AdminApi; onOk: () => void }) {
           inputMode="numeric"
           value={repeat}
           onChange={(e) => setRepeat(e.target.value.replace(/\D/g, ''))}
-          placeholder="PIN wiederholen"
+          placeholder="Repeat PIN"
           className="pin-input"
         />
       )}
       {error && <p className="form-error">{error}</p>}
       <button className="neon-button" type="submit" disabled={pin.length < 4}>
-        {pinSet ? 'Anmelden' : 'PIN festlegen'}
+        {pinSet ? 'Sign in' : 'Set PIN'}
       </button>
     </form>
   )
 }
 
-// ---- Reiter -----------------------------------------------------------------------------------
+// ---- Tabs --------------------------------------------------------------------------------
 
 function SettingsTabs({ api, onLoggedOut }: { api: AdminApi; onLoggedOut: () => void }) {
   const [tab, setTab] = useState<Tab>('llm')
@@ -159,7 +198,7 @@ function SettingsTabs({ api, onLoggedOut }: { api: AdminApi; onLoggedOut: () => 
         ))}
       </nav>
       <div className="settings-content">
-        {!settings && !error && <p className="dim">Lade …</p>}
+        {!settings && !error && <p className="dim">Loading …</p>}
         {settings && tab === 'llm' && <LlmTab api={api} s={settings} update={update} />}
         {settings && tab === 'speech' && <SpeechTab s={settings} update={update} />}
         {settings && tab === 'assistant' && <AssistantTab s={settings} update={update} />}
@@ -172,14 +211,14 @@ function SettingsTabs({ api, onLoggedOut }: { api: AdminApi; onLoggedOut: () => 
             {error && <p className="form-error">{error}</p>}
             {saved && !dirty && (
               <div className="restart-hint">
-                Gespeichert. Die Änderungen gelten nach einem Neustart (neue Modelle oder Stimmen werden dabei geladen).
+                Saved. Changes take effect after a restart (new models or voices are downloaded then).
                 <button className="neon-button" onClick={() => void window.officeCompanion?.app.restart()}>
-                  Jetzt neu starten
+                  Restart now
                 </button>
               </div>
             )}
             <button className="neon-button" disabled={!dirty} onClick={() => void save()}>
-              Speichern
+              Save
             </button>
           </footer>
         )}
@@ -210,6 +249,20 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
   )
 }
 
+/** Dropdown; a current value that is not in the list stays selectable (marked as custom). */
+function Select({ value, options, onChange }: { value: string; options: Option[]; onChange: (v: string) => void }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      {!options.some((o) => o.value === value) && <option value={value}>{value} (custom)</option>}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 const num = (v: string) => (v === '' ? 0 : Number(v))
 
 function LlmTab({ api, s, update }: { api: AdminApi; s: Settings; update: Update }) {
@@ -226,7 +279,7 @@ function LlmTab({ api, s, update }: { api: AdminApi; s: Settings; update: Update
       setTesting(false)
     }
   }
-  // Installierte Modelle automatisch laden (und neu, wenn sich Provider oder Adresse ändern)
+  // Load installed models automatically (and again when provider or address change)
   useEffect(() => {
     const t = window.setTimeout(() => void runTest(), 500)
     return () => window.clearTimeout(t)
@@ -234,10 +287,10 @@ function LlmTab({ api, s, update }: { api: AdminApi; s: Settings; update: Update
   }, [s.llm.provider, s.llm.baseUrl])
 
   const models = test?.models ?? []
-  const modelPicker = (value: string, onChange: (v: string) => void, purpose: string) =>
+  const modelPicker = (value: string, onChange: (v: string) => void, placeholder: string) =>
     models.length > 0 && !manual ? (
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {!models.includes(value) && <option value={value}>{value} – nicht installiert!</option>}
+        {!models.includes(value) && <option value={value}>{value} – not installed!</option>}
         {models.map((m) => (
           <option key={m} value={m}>
             {m}
@@ -245,94 +298,97 @@ function LlmTab({ api, s, update }: { api: AdminApi; s: Settings; update: Update
         ))}
       </select>
     ) : (
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={purpose} />
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
     )
 
   return (
     <div className="form-grid">
-      <Field label="Provider" hint="Ollama (empfohlen) oder ein OpenAI-kompatibler Server wie llama.cpp oder LM Studio">
+      <Field label="Provider" hint="Ollama (recommended) or an OpenAI-compatible server such as llama.cpp or LM Studio">
         <select value={s.llm.provider} onChange={(e) => update('llm', { provider: e.target.value as Settings['llm']['provider'] })}>
           <option value="ollama">Ollama</option>
-          <option value="openai">OpenAI-kompatibel</option>
+          <option value="openai">OpenAI-compatible</option>
         </select>
       </Field>
-      <Field label="Adresse" hint="Muss auf diesem Rechner laufen (127.0.0.1 / localhost) – Datenschutz">
+      <Field label="Address" hint="Must run on this computer (127.0.0.1 / localhost) – privacy">
         <div className="inline">
           <input value={s.llm.baseUrl} onChange={(e) => update('llm', { baseUrl: e.target.value })} />
           <button className="chip-button" onClick={() => void runTest()} disabled={testing}>
-            {testing ? 'Teste …' : 'Verbindung testen'}
+            {testing ? 'Testing …' : 'Test connection'}
           </button>
         </div>
       </Field>
       {test && <p className={test.ok ? 'form-ok' : 'form-error'}>{test.message}</p>}
       <Field
-        label="Modell"
-        hint="Auswahl aus den installierten Modellen. Neue Modelle installierst du selbst in Ollama (z. B. ollama pull …) – die App lädt nie etwas herunter."
+        label="Model"
+        hint="Choose from the installed models. You install new models yourself in Ollama (e.g. ollama pull …) – the app never downloads models."
       >
-        {modelPicker(s.llm.model, (v) => update('llm', { model: v }), 'z. B. qwen3.6:35b-a3b')}
+        {modelPicker(s.llm.model, (v) => update('llm', { model: v }), 'e.g. qwen3.6:35b-a3b')}
       </Field>
-      <Field label="Embedding-Modell (Gedächtnis)" hint="Für die Suche in Erinnerungen, z. B. bge-m3">
-        {modelPicker(s.memory.embeddingModel, (v) => update('memory', { embeddingModel: v }), 'z. B. bge-m3')}
+      <Field label="Embedding model (memory)" hint="Used to search memories, e.g. bge-m3">
+        {modelPicker(s.memory.embeddingModel, (v) => update('memory', { embeddingModel: v }), 'e.g. bge-m3')}
       </Field>
       {models.length > 0 && (
         <button className="chip-button align-start" onClick={() => setManual((m) => !m)}>
-          {manual ? 'Aus Liste wählen' : 'Modellnamen manuell eingeben'}
+          {manual ? 'Choose from list' : 'Enter model name manually'}
         </button>
       )}
       {s.llm.provider === 'openai' && (
-        <Field label="API-Schlüssel (optional)">
+        <Field label="API key (optional)">
           <input type="password" value={s.llm.apiKey} onChange={(e) => update('llm', { apiKey: e.target.value })} />
         </Field>
       )}
-      <Field label="Kontextgröße (Tokens)">
+      <Field label="Context size (tokens)">
         <input type="number" value={s.llm.contextSize} onChange={(e) => update('llm', { contextSize: num(e.target.value) })} />
       </Field>
-      <Field label="Temperatur" hint="0 = sachlich, 1 = kreativ">
+      <Field label="Temperature" hint="0 = factual, 1 = creative">
         <input type="number" step="0.1" value={s.llm.temperature} onChange={(e) => update('llm', { temperature: num(e.target.value) })} />
       </Field>
-      <Field label="Maximale Antwortlänge (Tokens)">
+      <Field label="Maximum answer length (tokens)">
         <input type="number" value={s.llm.maxTokens} onChange={(e) => update('llm', { maxTokens: num(e.target.value) })} />
       </Field>
       {s.llm.provider === 'ollama' && (
-        <Field label="Im Speicher halten (keep_alive)" hint="-1 = dauerhaft im VRAM (schnellste Antworten), z. B. 30m">
+        <Field label="Keep in memory (keep_alive)" hint="-1 = keep in VRAM permanently (fastest answers), e.g. 30m">
           <input value={s.llm.keepAlive} onChange={(e) => update('llm', { keepAlive: e.target.value })} />
         </Field>
       )}
-      <Field label="Erinnerungen im Prompt" hint="So viele passende Erinnerungen bekommt das Modell mit">
+      <Field label="Memories in the prompt" hint="How many matching memories the model receives">
         <input type="number" value={s.memory.topK} onChange={(e) => update('memory', { topK: num(e.target.value) })} />
       </Field>
-      <Check label="Gespräche am Ende zusammenfassen und merken" checked={s.memory.summarize} onChange={(v) => update('memory', { summarize: v })} />
+      <Check label="Summarize conversations at the end and remember them" checked={s.memory.summarize} onChange={(v) => update('memory', { summarize: v })} />
     </div>
   )
 }
+
 function SpeechTab({ s, update }: { s: Settings; update: Update }) {
   return (
     <div className="form-grid">
-      <Field label="Whisper-Modell" hint="z. B. ggml-large-v3-turbo.bin, ggml-large-v3-turbo-q8_0.bin, ggml-base.bin – wird beim Neustart geladen">
-        <input value={s.speech.sttModelFile} onChange={(e) => update('speech', { sttModelFile: e.target.value })} />
+      <Field label="Speech recognition language" hint="The assistant always speaks English">
+        <Select value={s.speech.language} options={STT_LANGUAGES} onChange={(v) => update('speech', { language: v })} />
       </Field>
-      <Field label="Sprache" hint="de, en, … oder auto">
-        <input value={s.speech.language} onChange={(e) => update('speech', { language: e.target.value })} />
+      <Field label="Whisper model" hint="Downloaded on restart if missing">
+        <Select value={s.speech.sttModelFile} options={WHISPER_MODELS} onChange={(v) => update('speech', { sttModelFile: v })} />
       </Field>
-      <Field label="Sprachausgabe">
+      <Field label="Speech output">
         <select value={s.speech.ttsEngine} onChange={(e) => update('speech', { ttsEngine: e.target.value as Settings['speech']['ttsEngine'] })}>
-          <option value="piper">Piper (lokal, Deutsch)</option>
-          <option value="kokoro">Kokoro (OpenAI-kompatibler Server)</option>
+          <option value="piper">Piper (local)</option>
+          <option value="kokoro">Kokoro (OpenAI-compatible server)</option>
         </select>
       </Field>
-      <Field label="Piper-Stimme" hint="z. B. de_DE-thorsten-high, de_DE-thorsten-medium, de_DE-kerstin-low – wird beim Neustart geladen">
-        <input value={s.speech.piperVoice} onChange={(e) => update('speech', { piperVoice: e.target.value })} />
-      </Field>
-      <Field label="Sprechtempo" hint="1.0 = normal, kleiner = schneller">
+      {s.speech.ttsEngine === 'piper' && (
+        <Field label="Piper voice" hint="Downloaded on restart if missing">
+          <Select value={s.speech.piperVoice} options={PIPER_VOICES} onChange={(v) => update('speech', { piperVoice: v })} />
+        </Field>
+      )}
+      <Field label="Speaking rate" hint="1.0 = normal, smaller = faster">
         <input type="number" step="0.05" value={s.speech.lengthScale} onChange={(e) => update('speech', { lengthScale: num(e.target.value) })} />
       </Field>
       {s.speech.ttsEngine === 'kokoro' && (
         <>
-          <Field label="Kokoro-Adresse">
+          <Field label="Kokoro address">
             <input value={s.speech.kokoroBaseUrl} onChange={(e) => update('speech', { kokoroBaseUrl: e.target.value })} />
           </Field>
-          <Field label="Kokoro-Stimme">
-            <input value={s.speech.kokoroVoice} onChange={(e) => update('speech', { kokoroVoice: e.target.value })} />
+          <Field label="Kokoro voice">
+            <Select value={s.speech.kokoroVoice} options={KOKORO_VOICES} onChange={(v) => update('speech', { kokoroVoice: v })} />
           </Field>
         </>
       )}
@@ -343,21 +399,21 @@ function SpeechTab({ s, update }: { s: Settings; update: Update }) {
 function AssistantTab({ s, update }: { s: Settings; update: Update }) {
   return (
     <div className="form-grid">
-      <Field label="Name des Assistenten">
+      <Field label="Assistant name">
         <input value={s.assistant.name} onChange={(e) => update('assistant', { name: e.target.value })} />
       </Field>
-      <Field label="Systemprompt" hint="{name} = Name des Assistenten, {datetime} = aktuelles Datum und Uhrzeit">
+      <Field label="System prompt" hint="{name} = assistant name, {datetime} = current date and time">
         <textarea rows={9} value={s.assistant.systemPrompt} onChange={(e) => update('assistant', { systemPrompt: e.target.value })} />
       </Field>
-      <Field label="Gesprächsende nach Stille (Sekunden)" hint="Danach wird der Verlauf verworfen">
+      <Field label="End conversation after silence (seconds)" hint="The history is discarded afterwards">
         <input
           type="number"
           value={s.assistant.idleTimeoutSeconds}
           onChange={(e) => update('assistant', { idleTimeoutSeconds: num(e.target.value) })}
         />
       </Field>
-      <Check label="Gäste beim Ankommen begrüßen" checked={s.face.greetGuests} onChange={(v) => update('face', { greetGuests: v })} />
-      <Field label="Begrüßung für Gäste">
+      <Check label="Greet guests when they arrive" checked={s.face.greetGuests} onChange={(v) => update('face', { greetGuests: v })} />
+      <Field label="Greeting for guests">
         <input value={s.face.guestGreeting} onChange={(e) => update('face', { guestGreeting: e.target.value })} />
       </Field>
     </div>
@@ -367,14 +423,14 @@ function AssistantTab({ s, update }: { s: Settings; update: Update }) {
 function FaceTab({ s, update }: { s: Settings; update: Update }) {
   return (
     <div className="form-grid">
-      <Check label="Gesichtserkennung aktiv" checked={s.face.enabled} onChange={(v) => update('face', { enabled: v })} />
-      <Field label="Erkennungsschwelle" hint="Ab dieser Ähnlichkeit gilt ein Gesicht als bekannt. Höher = strenger (Standard 0,40)">
+      <Check label="Face recognition enabled" checked={s.face.enabled} onChange={(v) => update('face', { enabled: v })} />
+      <Field label="Recognition threshold" hint="Similarity from which a face counts as known. Higher = stricter (default 0.40)">
         <input type="number" step="0.01" value={s.face.matchThreshold} onChange={(e) => update('face', { matchThreshold: num(e.target.value) })} />
       </Field>
-      <Field label="Mindestgröße eines Gesichts (Pixel)" hint="Kleinere Gesichter (Leute weiter hinten im Raum) werden ignoriert">
+      <Field label="Minimum face size (pixels)" hint="Smaller faces (people further back in the room) are ignored">
         <input type="number" value={s.face.minFaceSize} onChange={(e) => update('face', { minFaceSize: num(e.target.value) })} />
       </Field>
-      <Field label="Person gilt als gegangen nach (Sekunden)" hint="Dann endet das Gespräch">
+      <Field label="Person counts as gone after (seconds)" hint="The conversation ends then">
         <input
           type="number"
           value={s.face.leaveTimeoutSeconds}
@@ -399,7 +455,7 @@ function SystemTab({ api }: { api: AdminApi }) {
     try {
       await api.changePin(pin)
       setPin('')
-      setMessage('PIN geändert.')
+      setMessage('PIN changed.')
     } catch (e) {
       setMessage((e as Error).message)
     }
@@ -409,31 +465,31 @@ function SystemTab({ api }: { api: AdminApi }) {
     <div className="form-grid">
       {kiosk !== null && (
         <Check
-          label="Kiosk-Modus: Vollbild und immer im Vordergrund"
+          label="Kiosk mode: full screen and always on top"
           checked={kiosk}
           onChange={(v) => void bridge?.app.setKiosk(v).then(setKiosk)}
         />
       )}
-      <Field label="Neue Admin-PIN" hint="4–12 Ziffern">
+      <Field label="New admin PIN" hint="4–12 digits">
         <div className="inline">
           <input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
           <button className="chip-button" disabled={pin.length < 4} onClick={() => void changePin()}>
-            Ändern
+            Change
           </button>
         </div>
       </Field>
       {message && <p className="form-ok">{message}</p>}
       <div className="system-actions">
         <button className="neon-button" onClick={() => void bridge?.app.restart()}>
-          Neu starten
+          Restart
         </button>
         <button className="neon-button danger" onClick={() => void bridge?.app.quit()}>
-          App beenden
+          Quit app
         </button>
       </div>
       <p className="dim">
-        Datenschutz: Alles läuft lokal. Gespeichert werden nur Personen, die beim Kennenlernen eingewilligt haben – verschlüsselt
-        auf diesem Rechner. Bilder und Audio werden nie gespeichert.
+        Privacy: everything runs locally. Only people who agreed while getting to know the assistant are stored – encrypted on
+        this computer. Images and audio are never stored.
       </p>
     </div>
   )

@@ -27,3 +27,4 @@ runtime/
 deployment/build/
 deployment/dist/
 frontend/src/renderer/public/vad/
+deployment/cache/

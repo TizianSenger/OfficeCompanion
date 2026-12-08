@@ -88,12 +88,18 @@ export interface MyDataMessage {
 
 /** Gesicht im Kamerabild, Koordinaten relativ (0..1) zum unverspiegelten Bild. */
 export interface FaceBox {
+  /** Bleibt für dasselbe Gesicht über die Bilder gleich. */
+  track: number
   x: number
   y: number
   w: number
   h: number
+  /** 5 Landmarken: Augen, Nase, Mundwinkel als x0, y0, x1, y1 … */
+  landmarks: number[]
+  score: number
   label: string
   known: boolean
+  similarity: number
 }
 
 /** Erstes Byte jeder Binärnachricht. */

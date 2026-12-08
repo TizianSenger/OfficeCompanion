@@ -43,7 +43,7 @@ import org.slf4j.LoggerFactory;
  * Runde ab; wurde sie abgebrochen, bevor der Assistent etwas gesagt hat, wird ihr Text der nächsten
  * Äußerung vorangestellt.
  *
- * <p>Feste Befehle ("Lern mich kennen", "Was weißt du über mich?", "Vergiss mich") werden ohne LLM
+ * <p>Feste Befehle ("Get to know me", "What do you know about me?", "Forget me") werden ohne LLM
  * behandelt, damit Einwilligung und Löschen verlässlich funktionieren.
  *
  * <p>Datenschutz: Audio wird nur an die Spracherkennung weitergereicht. Der Verlauf liegt im Speicher und
@@ -52,15 +52,15 @@ import org.slf4j.LoggerFactory;
 public final class ConversationSession implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(ConversationSession.class);
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMAN)
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
             .withZone(ZoneId.systemDefault());
     private static final int MAX_TOOL_ROUNDS = 3;
 
     static final List<ToolSpec> MEMORY_TOOLS = List.of(
-            ToolSpec.withString("merke_dir", "Speichert einen Fakt über die Person, mit der du sprichst, dauerhaft.",
-                    "fakt", "Der Fakt in einem kurzen Satz, z. B. 'Anna trinkt ihren Kaffee schwarz.'"),
-            ToolSpec.withString("suche_erinnerung", "Sucht in den gespeicherten Erinnerungen an die Person.",
-                    "anfrage", "Wonach gesucht werden soll"));
+            ToolSpec.withString("merke_dir", "Permanently stores a fact about the person you are talking to.",
+                    "fakt", "The fact in one short sentence, e.g. 'Anna takes her coffee black.'"),
+            ToolSpec.withString("suche_erinnerung", "Searches the stored memories about the person.",
+                    "anfrage", "What to search for"));
 
     private final SttClient stt;
     private final LlmClient llm;
@@ -162,7 +162,7 @@ public final class ConversationSession implements AutoCloseable {
         cancelCurrent();
         EnrollmentFlow flow = enrollment;
         if (flow != null) {
-            flow.abort("Abgebrochen. Ich habe nichts gespeichert.");
+            flow.abort("Cancelled. I haven't stored anything.");
         }
         awaitingForgetConfirmation = false;
         endConversation(true);
@@ -182,7 +182,7 @@ public final class ConversationSession implements AutoCloseable {
     public void onEnrollmentCancel() {
         EnrollmentFlow flow = enrollment;
         if (flow != null) {
-            submit(() -> flow.abort("Abgebrochen. Ich habe nichts gespeichert."));
+            submit(() -> flow.abort("Cancelled. I haven't stored anything."));
         }
     }
 
@@ -235,7 +235,7 @@ public final class ConversationSession implements AutoCloseable {
             }
             lastGreetingNanos = now;
         }
-        String text = identity.known() ? "Hallo " + identity.name() + "! Schön, dich zu sehen." : faceConfig.guestGreeting();
+        String text = identity.known() ? "Hello " + identity.name() + "! Good to see you." : faceConfig.guestGreeting();
         say(text, DialogState.GREETING, true);
     }
 
@@ -260,7 +260,7 @@ public final class ConversationSession implements AutoCloseable {
     public void onPersonLeft() {
         EnrollmentFlow flow = enrollment;
         if (flow != null) {
-            flow.abort("Ich habe nichts gespeichert.");
+            flow.abort("I haven't stored anything.");
         }
         awaitingForgetConfirmation = false;
         setPerson(null);
@@ -281,7 +281,7 @@ public final class ConversationSession implements AutoCloseable {
             try {
                 personRole = personal.person(identity.personId()).map(PersonRepository.Person::role).orElse(null);
             } catch (RuntimeException e) {
-                log.warn("Profil konnte nicht geladen werden: {}", e.getMessage());
+                log.warn("Could not load profile: {}", e.getMessage());
             }
         }
     }
@@ -296,7 +296,7 @@ public final class ConversationSession implements AutoCloseable {
             String text = typedText;
             if (pcm != null) {
                 if (!serviceReady.test(ServiceSupervisor.STT)) {
-                    fail(turn, "Die Spracherkennung ist noch nicht bereit.");
+                    fail(turn, "Speech recognition is not ready yet.");
                     return;
                 }
                 text = stt.transcribe(pcm);
@@ -332,8 +332,8 @@ public final class ConversationSession implements AutoCloseable {
             answerWithLlm(turn, text);
         } catch (Exception e) {
             if (!turn.cancel.isCancelled()) {
-                log.warn("Runde {} fehlgeschlagen: {}", turn.id, e.getMessage());
-                fail(turn, "Da ist etwas schiefgegangen: " + e.getMessage());
+                log.warn("Turn {} failed: {}", turn.id, e.getMessage());
+                fail(turn, "Something went wrong: " + e.getMessage());
             }
         }
     }
@@ -377,7 +377,7 @@ public final class ConversationSession implements AutoCloseable {
 
     private void answerWithLlm(Turn turn, String text) throws Exception {
         if (!serviceReady.test(ServiceSupervisor.LLM)) {
-            fail(turn, "Das Sprachmodell ist noch nicht bereit.");
+            fail(turn, "The language model is not ready yet.");
             return;
         }
         Identity p = person;
@@ -424,7 +424,7 @@ public final class ConversationSession implements AutoCloseable {
         try {
             return personal.relevantMemories(personId, text);
         } catch (RuntimeException e) {
-            log.warn("Erinnerungen konnten nicht geladen werden: {}", e.getMessage());
+            log.warn("Could not load memories: {}", e.getMessage());
             return List.of();
         }
     }
@@ -435,21 +435,21 @@ public final class ConversationSession implements AutoCloseable {
                 case "merke_dir" -> {
                     String fact = call.argument("fakt").strip();
                     if (fact.isEmpty()) {
-                        yield "Kein Fakt angegeben.";
+                        yield "No fact given.";
                     }
                     personal.remember(personId, MemoryService.FACT, fact);
-                    sink.send(new ServerMessage.Notice("Gemerkt: " + fact));
-                    yield "Gespeichert.";
+                    sink.send(new ServerMessage.Notice("Remembered: " + fact));
+                    yield "Saved.";
                 }
                 case "suche_erinnerung" -> {
                     List<String> hits = personal.searchMemories(personId, call.argument("anfrage"));
-                    yield hits.isEmpty() ? "Dazu ist nichts gespeichert." : "Gespeicherte Erinnerungen:\n- " + String.join("\n- ", hits);
+                    yield hits.isEmpty() ? "Nothing stored about that." : "Stored memories:\n- " + String.join("\n- ", hits);
                 }
-                default -> "Unbekanntes Werkzeug: " + call.name();
+                default -> "Unknown tool: " + call.name();
             };
         } catch (RuntimeException e) {
-            log.warn("Werkzeug {} fehlgeschlagen: {}", call.name(), e.getMessage());
-            return "Fehler: " + e.getMessage();
+            log.warn("Tool {} failed: {}", call.name(), e.getMessage());
+            return "Error: " + e.getMessage();
         }
     }
 
@@ -462,12 +462,12 @@ public final class ConversationSession implements AutoCloseable {
         }
         Identity p = person;
         if (p != null && p.known()) {
-            say("Ich kenne dich doch schon, " + p.name() + ".", DialogState.CONVERSATION, false);
+            say("I already know you, " + p.name() + ".", DialogState.CONVERSATION, false);
             return;
         }
         if (p == null || !capture.singleFaceVisible()) {
-            say("Dafür muss ich dich sehen. Stell dich bitte allein vor die Kamera und sag dann noch einmal: "
-                    + "Lern mich kennen.", DialogState.CONVERSATION, false);
+            say("For that I need to see you. Please stand alone in front of the camera and then say again: "
+                    + "Get to know me.", DialogState.CONVERSATION, false);
             return;
         }
         stopIdleTimer();
@@ -507,39 +507,39 @@ public final class ConversationSession implements AutoCloseable {
     private void tellWhatIKnow() {
         Identity p = person;
         if (p == null || !p.known()) {
-            say("Über dich habe ich nichts gespeichert – für mich bist du ein Gast. Wenn du möchtest, dass ich dich "
-                    + "wiedererkenne, sag: Lern mich kennen.", DialogState.CONVERSATION, false);
+            say("I haven't stored anything about you – to me you are a guest. If you'd like me to recognize you, "
+                    + "just say: Get to know me.", DialogState.CONVERSATION, false);
             return;
         }
         PersonalData.Overview o = personal.overview(p.personId());
-        var sb = new StringBuilder("Das habe ich über dich gespeichert: Dein Name ist ").append(o.person().name());
+        var sb = new StringBuilder("This is what I have stored about you: your name is ").append(o.person().name());
         if (o.person().role() != null && !o.person().role().isBlank()) {
-            sb.append(", deine Rolle: ").append(o.person().role());
+            sb.append(", your role: ").append(o.person().role());
         }
         sb.append(". ");
         if (o.consent() != null) {
-            sb.append("Deine Einwilligung hast du am ").append(DATE.format(Instant.parse(o.consent().timestamp())))
-                    .append(" gegeben. ");
+            sb.append("You gave your consent on ").append(DATE.format(Instant.parse(o.consent().timestamp())))
+                    .append(". ");
         }
-        sb.append("Dazu ").append(o.faceVectors()).append(" Gesichtsmerkmale als Zahlenvektoren, keine Fotos. ");
+        sb.append("Plus ").append(o.faceVectors()).append(" face feature vectors – numbers, no photos. ");
         List<PersonRepository.Memory> facts = o.memories().stream()
                 .filter(m -> !MemoryService.SUMMARY.equals(m.type())).toList();
         long summaries = o.memories().size() - facts.size();
         if (facts.isEmpty() && summaries == 0) {
-            sb.append("Erinnerungen habe ich noch keine. ");
+            sb.append("I don't have any memories yet. ");
         } else {
             if (!facts.isEmpty()) {
-                sb.append("Ich habe mir gemerkt: ");
+                sb.append("I have remembered: ");
                 facts.stream().limit(5).forEach(m -> sb.append(m.text().replaceAll("[.!]+$", "")).append(". "));
                 if (facts.size() > 5) {
-                    sb.append("Und ").append(facts.size() - 5).append(" weitere Dinge. ");
+                    sb.append("And ").append(facts.size() - 5).append(" more things. ");
                 }
             }
             if (summaries > 0) {
-                sb.append("Außerdem ").append(summaries).append(summaries == 1 ? " Gesprächszusammenfassung. " : " Gesprächszusammenfassungen. ");
+                sb.append("Also ").append(summaries).append(summaries == 1 ? " conversation summary. " : " conversation summaries. ");
             }
         }
-        sb.append("Alles steht auch auf dem Bildschirm, dort kannst du einzelne Einträge löschen.");
+        sb.append("Everything is also shown on the screen, where you can delete individual entries.");
         sendMyData(p.personId());
         say(sb.toString(), DialogState.CONVERSATION, false);
     }
@@ -547,18 +547,18 @@ public final class ConversationSession implements AutoCloseable {
     private void askForget() {
         Identity p = person;
         if (p == null || !p.known()) {
-            say("Über dich habe ich nichts gespeichert – es gibt nichts zu löschen.", DialogState.CONVERSATION, false);
+            say("I haven't stored anything about you – there is nothing to delete.", DialogState.CONVERSATION, false);
             return;
         }
         awaitingForgetConfirmation = true;
-        say("Soll ich wirklich alles über dich löschen, also Profil, Gesichtsmerkmale, Erinnerungen und Gespräche? "
-                + "Sag Ja, um es zu bestätigen.", DialogState.FORGET, false);
+        say("Do you really want me to delete everything about you – profile, face features, memories and conversations? "
+                + "Say yes to confirm.", DialogState.FORGET, false);
     }
 
     private void confirmForget(boolean yes) {
         Identity p = person;
         if (!yes || p == null || !p.known()) {
-            say("Okay, ich lösche nichts.", DialogState.CONVERSATION, false);
+            say("Okay, I won't delete anything.", DialogState.CONVERSATION, false);
             return;
         }
         long id = p.personId();
@@ -573,8 +573,8 @@ public final class ConversationSession implements AutoCloseable {
         setPerson(Identity.GUEST);
         capture.refreshIdentities();
         sink.send(new ServerMessage.Presence(true, Identity.GUEST.label(), false));
-        say("Erledigt. Ich habe alles über dich gelöscht. Für mich bist du jetzt ein Gast.", DialogState.CONVERSATION, false);
-        log.info("Person auf Wunsch vollständig gelöscht");
+        say("Done. I have deleted everything about you. To me you are now a guest.", DialogState.CONVERSATION, false);
+        log.info("Person deleted completely on request");
     }
 
     private void sendMyData(long personId) {
@@ -586,7 +586,7 @@ public final class ConversationSession implements AutoCloseable {
                     o.memories().stream().map(m -> new ServerMessage.MemoryItem(m.id(), m.type(), m.text(), m.createdAt())).toList(),
                     o.conversations()));
         } catch (RuntimeException e) {
-            log.warn("Daten der Person konnten nicht geladen werden: {}", e.getMessage());
+            log.warn("Could not load person data: {}", e.getMessage());
         }
     }
 
@@ -636,7 +636,7 @@ public final class ConversationSession implements AutoCloseable {
                 turn.audioSent = true;
                 sink.sendAudio(turn.id, wav);
             } catch (Exception e) {
-                log.warn("Sprachausgabe fehlgeschlagen: {}", e.getMessage());
+                log.warn("Speech synthesis failed: {}", e.getMessage());
             }
         });
     }
@@ -650,7 +650,7 @@ public final class ConversationSession implements AutoCloseable {
         sink.send(new ServerMessage.TtsEnd(turn.id));
         if (!turn.fixed) {
             sink.send(new ServerMessage.Metrics(turn.id, turn.sttMs, turn.llmFirstTokenMs, turn.firstAudioMs, turn.elapsedMs()));
-            log.info("Runde {}: STT {} ms, LLM erstes Token {} ms, erstes Audio {} ms, gesamt {} ms",
+            log.info("Turn {}: STT {} ms, LLM first token {} ms, first audio {} ms, total {} ms",
                     turn.id, turn.sttMs, turn.llmFirstTokenMs, turn.firstAudioMs, turn.elapsedMs());
         }
         if (!turn.audioSent) {
@@ -780,39 +780,39 @@ public final class ConversationSession implements AutoCloseable {
             Thread.ofVirtual().name("summary").start(() -> summarize(pid, start, transcript));
         }
         setStatus(DialogState.IDLE, Activity.IDLE);
-        log.info(force ? "Gespräch beendet" : "Gespräch nach Stille beendet");
+        log.info(force ? "Conversation ended" : "Conversation ended after silence");
     }
 
     private void summarize(long personId, Instant start, List<ChatMessage> transcript) {
         String summary = null;
         if (memoryConfig.summarize()) {
             try {
-                String name = personal.person(personId).map(PersonRepository.Person::name).orElse("die Person");
+                String name = personal.person(personId).map(PersonRepository.Person::name).orElse("the person");
                 var sb = new StringBuilder();
                 for (ChatMessage m : transcript) {
                     if ("user".equals(m.role())) {
                         sb.append(name).append(": ").append(m.content()).append('\n');
                     } else if ("assistant".equals(m.role())) {
-                        sb.append("Assistent: ").append(m.content()).append('\n');
+                        sb.append("Assistant: ").append(m.content()).append('\n');
                     }
                 }
                 String result = llm.streamChat(List.of(
-                        ChatMessage.system("Fasse das folgende Gespräch in höchstens drei kurzen Sätzen auf Deutsch zusammen. "
-                                + "Halte nur fest, was für künftige Gespräche mit " + name + " nützlich ist: Wünsche, "
-                                + "Vereinbarungen, Fakten über die Person. Schreibe in der dritten Person. Wenn nichts davon "
-                                + "vorkommt, antworte nur mit dem Wort NICHTS."),
+                        ChatMessage.system("Summarize the following conversation in at most three short sentences in English. "
+                                + "Only keep what is useful for future conversations with " + name + ": wishes, "
+                                + "agreements, facts about the person. Write in the third person. If none of that "
+                                + "occurs, answer only with the word NOTHING."),
                         ChatMessage.user(sb.toString())), d -> { }, new CancelToken()).strip();
-                if (!result.isBlank() && !result.toUpperCase(Locale.GERMAN).startsWith("NICHTS")) {
+                if (!result.isBlank() && !result.toUpperCase(Locale.ENGLISH).startsWith("NOTHING")) {
                     summary = result;
                 }
             } catch (Exception e) {
-                log.warn("Zusammenfassung fehlgeschlagen: {}", e.getMessage());
+                log.warn("Summary failed: {}", e.getMessage());
             }
         }
         try {
             personal.saveConversation(personId, start, Instant.now(), summary);
         } catch (RuntimeException e) {
-            log.warn("Gespräch konnte nicht gespeichert werden: {}", e.getMessage());
+            log.warn("Could not save conversation: {}", e.getMessage());
         }
     }
 

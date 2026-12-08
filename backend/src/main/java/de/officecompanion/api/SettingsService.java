@@ -150,60 +150,60 @@ public class SettingsService {
     private static void validate(Settings s) {
         var errors = new ArrayList<String>();
         if (s.llm() == null || s.memory() == null || s.speech() == null || s.assistant() == null || s.face() == null) {
-            throw bad("Unvollständige Einstellungen.");
+            throw bad("Incomplete settings.");
         }
         if (!PROVIDERS.contains(s.llm().provider())) {
-            errors.add("LLM-Provider muss ollama oder openai sein.");
+            errors.add("LLM provider must be ollama or openai.");
         }
-        checkLocalUrl("LLM-Adresse", s.llm().baseUrl(), errors);
-        checkLocalUrl("Kokoro-Adresse", s.speech().kokoroBaseUrl(), errors);
+        checkLocalUrl("LLM address", s.llm().baseUrl(), errors);
+        checkLocalUrl("Kokoro address", s.speech().kokoroBaseUrl(), errors);
         if (blank(s.llm().model())) {
-            errors.add("Bitte ein Modell angeben.");
+            errors.add("Please choose a model.");
         }
         if (s.llm().contextSize() < 1024 || s.llm().contextSize() > 262_144) {
-            errors.add("Kontextgröße muss zwischen 1024 und 262144 liegen.");
+            errors.add("Context size must be between 1024 and 262144.");
         }
         if (s.llm().temperature() < 0 || s.llm().temperature() > 2) {
-            errors.add("Temperatur muss zwischen 0 und 2 liegen.");
+            errors.add("Temperature must be between 0 and 2.");
         }
         if (s.llm().maxTokens() < 32 || s.llm().maxTokens() > 8192) {
-            errors.add("Maximale Antwortlänge muss zwischen 32 und 8192 Tokens liegen.");
+            errors.add("Maximum answer length must be between 32 and 8192 tokens.");
         }
         if (blank(s.memory().embeddingModel())) {
-            errors.add("Bitte ein Embedding-Modell angeben.");
+            errors.add("Please choose an embedding model.");
         }
         if (s.memory().topK() < 0 || s.memory().topK() > 20) {
-            errors.add("Anzahl Erinnerungen im Prompt muss zwischen 0 und 20 liegen.");
+            errors.add("Memories in the prompt must be between 0 and 20.");
         }
         if (blank(s.speech().sttModelFile()) || !s.speech().sttModelFile().matches("[\\w.\\-]+\\.bin")) {
-            errors.add("Whisper-Modell muss ein Dateiname wie ggml-large-v3-turbo.bin sein.");
+            errors.add("The Whisper model must be a file name like ggml-large-v3-turbo.bin.");
         }
         if (!TTS_ENGINES.contains(s.speech().ttsEngine())) {
-            errors.add("Sprachausgabe muss piper oder kokoro sein.");
+            errors.add("Speech output must be piper or kokoro.");
         }
         if (blank(s.speech().piperVoice()) || !s.speech().piperVoice().matches("[a-z]{2,3}_[A-Z]{2}-[\\w\\-]+-(x_low|low|medium|high)")) {
-            errors.add("Piper-Stimme muss wie de_DE-thorsten-high aussehen.");
+            errors.add("The Piper voice must look like en_US-lessac-high.");
         }
         if (s.speech().lengthScale() < 0.5 || s.speech().lengthScale() > 2) {
-            errors.add("Sprechtempo muss zwischen 0,5 und 2 liegen.");
+            errors.add("Speaking rate must be between 0.5 and 2.");
         }
         if (blank(s.assistant().name()) || blank(s.assistant().systemPrompt())) {
-            errors.add("Name und Systemprompt dürfen nicht leer sein.");
+            errors.add("Name and system prompt must not be empty.");
         }
         if (s.assistant().idleTimeoutSeconds() < 10 || s.assistant().idleTimeoutSeconds() > 3600) {
-            errors.add("Gesprächsende nach Stille muss zwischen 10 und 3600 Sekunden liegen.");
+            errors.add("Conversation timeout must be between 10 and 3600 seconds.");
         }
         if (s.face().matchThreshold() < 0.2 || s.face().matchThreshold() > 0.9) {
-            errors.add("Erkennungsschwelle muss zwischen 0,2 und 0,9 liegen.");
+            errors.add("Recognition threshold must be between 0.2 and 0.9.");
         }
         if (s.face().minFaceSize() < 20 || s.face().minFaceSize() > 400) {
-            errors.add("Mindestgröße eines Gesichts muss zwischen 20 und 400 Pixeln liegen.");
+            errors.add("Minimum face size must be between 20 and 400 pixels.");
         }
         if (s.face().leaveTimeoutSeconds() < 2 || s.face().leaveTimeoutSeconds() > 120) {
-            errors.add("'Person gegangen nach' muss zwischen 2 und 120 Sekunden liegen.");
+            errors.add("'Person left after' must be between 2 and 120 seconds.");
         }
         if (blank(s.face().guestGreeting())) {
-            errors.add("Die Begrüßung darf nicht leer sein.");
+            errors.add("The greeting must not be empty.");
         }
         if (!errors.isEmpty()) {
             throw bad(String.join(" ", errors));
@@ -214,14 +214,14 @@ public class SettingsService {
         try {
             URI uri = URI.create(url.strip());
             if (uri.getScheme() == null || !uri.getScheme().startsWith("http")) {
-                errors.add(what + " muss mit http:// beginnen.");
+                errors.add(what + " must start with http://.");
                 return;
             }
             LocalOnlyGuard.requireLocal(what, uri);
         } catch (IllegalStateException e) {
-            errors.add(what + " muss auf diesem Rechner liegen (127.0.0.1 oder localhost) – Datenschutz.");
+            errors.add(what + " must be on this computer (127.0.0.1 or localhost) – privacy.");
         } catch (IllegalArgumentException | NullPointerException e) {
-            errors.add(what + " ist keine gültige Adresse.");
+            errors.add(what + " is not a valid address.");
         }
     }
 
@@ -236,7 +236,7 @@ public class SettingsService {
     /** Verbindungstest: Ist der Server erreichbar, welche Modelle gibt es? */
     public TestResult testLlm(String provider, String baseUrl, String apiKey) {
         var errors = new ArrayList<String>();
-        checkLocalUrl("LLM-Adresse", baseUrl == null ? "" : baseUrl, errors);
+        checkLocalUrl("LLM address", baseUrl == null ? "" : baseUrl, errors);
         if (!errors.isEmpty()) {
             return new TestResult(false, String.join(" ", errors), List.of());
         }
@@ -249,7 +249,7 @@ public class SettingsService {
             }
             HttpResponse<String> r = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (r.statusCode() != 200) {
-                return new TestResult(false, "Server antwortet mit HTTP " + r.statusCode(), List.of());
+                return new TestResult(false, "Server answered with HTTP " + r.statusCode(), List.of());
             }
             JsonNode root = mapper.readTree(r.body());
             var models = new ArrayList<String>();
@@ -257,12 +257,12 @@ public class SettingsService {
                 models.add(ollama ? m.path("name").asText() : m.path("id").asText());
             }
             models.sort(String::compareToIgnoreCase);
-            return new TestResult(true, "Verbunden – " + models.size() + " Modelle gefunden.", models);
+            return new TestResult(true, "Connected – " + models.size() + " models found.", models);
         } catch (IOException e) {
-            return new TestResult(false, "Nicht erreichbar: " + e.getMessage(), List.of());
+            return new TestResult(false, "Not reachable: " + e.getMessage(), List.of());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return new TestResult(false, "Abgebrochen", List.of());
+            return new TestResult(false, "Cancelled", List.of());
         }
     }
 }

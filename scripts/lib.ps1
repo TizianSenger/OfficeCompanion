@@ -3,12 +3,16 @@
 #
 # Jeder Download wird gegen eine SHA-256-Prüfsumme geprüft (GitHub-Release-"digest",
 # Hugging-Face-LFS-Hash oder die SHASUMS-Datei des Herstellers).
+#
+# Proxy (z. B. am Arbeitsrechner): HTTPS_PROXY, falls gesetzt, sonst der Proxy aus den Windows-
+# Einstellungen. Angemeldet wird mit dem Windows-Konto (Negotiate/Kerberos/NTLM), wie im Browser.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest ist mit Fortschrittsbalken sehr langsam
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $script:UserAgent = 'OfficeCompanion-Setup'
+$script:ProxyUrl = $null
 
 function Write-Step([string]$text) {
     Write-Host ''
@@ -18,6 +22,35 @@ function Write-Step([string]$text) {
 function Write-Ok([string]$text) { Write-Host "    OK  $text" -ForegroundColor Green }
 function Write-Info([string]$text) { Write-Host "        $text" }
 function Write-Warn2([string]$text) { Write-Host "    !   $text" -ForegroundColor Yellow }
+
+# Proxy ermitteln: HTTPS_PROXY oder Windows-Einstellungen. Anmeldung mit dem Windows-Konto.
+function Initialize-Proxy {
+    $explicit = if ($env:HTTPS_PROXY) { $env:HTTPS_PROXY } elseif ($env:https_proxy) { $env:https_proxy } else { $null }
+    if ($explicit) {
+        $script:ProxyUrl = $explicit
+    } else {
+        try {
+            $target = [Uri]'https://github.com'
+            $sys = [Net.WebRequest]::GetSystemWebProxy()
+            $proxy = $sys.GetProxy($target)
+            if ($proxy -and $proxy.AbsoluteUri -ne $target.AbsoluteUri) { $script:ProxyUrl = $proxy.AbsoluteUri.TrimEnd('/') }
+        } catch { }
+    }
+    # Für Invoke-WebRequest/Invoke-RestMethod: Proxy mit Windows-Anmeldung
+    [Net.WebRequest]::DefaultWebProxy.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials
+    if ($script:ProxyUrl) {
+        $wp = New-Object Net.WebProxy($script:ProxyUrl)
+        $wp.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials
+        # Lokale Dienste (Ollama, whisper-server …) nie über den Proxy
+        $wp.BypassProxyOnLocal = $true
+        $wp.BypassList = @('127\.0\.0\.1', 'localhost', '\[::1\]')
+        [Net.WebRequest]::DefaultWebProxy = $wp
+        # Auch für uv/pip (die können sich allerdings nur ohne bzw. mit Basic-Anmeldung am Proxy anmelden)
+        if (-not $env:HTTPS_PROXY) { $env:HTTPS_PROXY = $script:ProxyUrl }
+        if (-not $env:NO_PROXY) { $env:NO_PROXY = '127.0.0.1,localhost' }
+        Write-Info "Using proxy $($script:ProxyUrl) (signed in with your Windows account)"
+    }
+}
 
 # SHA-256 mit .NET (Get-FileHash fehlt, wenn Windows PowerShell aus PowerShell 7 gestartet wird).
 function Get-Sha256([string]$path) {
@@ -47,20 +80,23 @@ function Save-CheckedDownload {
     )
     $expected = if ($Sha256) { $Sha256.ToLowerInvariant() -replace '^sha256:', '' } else { $null }
     if ((Test-Path $File) -and $expected -and (Get-Sha256 $File) -eq $expected) {
-        Write-Ok "$What ist schon heruntergeladen"
+        Write-Ok "$What already downloaded"
         return
     }
     New-Item -ItemType Directory -Force (Split-Path $File) | Out-Null
     $part = "$File.part"
     $sizeText = if ($Size -gt 0) { " ($(Format-Size $Size))" } else { '' }
-    Write-Info "Lade $What$sizeText ..."
+    Write-Info "Downloading $What$sizeText ..."
     Write-Info $Url
     $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
     if (Test-Path $curl) {
-        # curl kann fortsetzen (-C -) und zeigt einen Fortschrittsbalken.
-        & $curl -L --fail --retry 3 --retry-delay 2 -C - --progress-bar -A $script:UserAgent -o $part $Url
+        # curl kann fortsetzen (-C -) und zeigt einen Fortschrittsbalken; am Proxy mit Windows-Anmeldung.
+        $proxyArgs = if ($script:ProxyUrl) { @('--proxy', $script:ProxyUrl, '--proxy-negotiate', '--proxy-user', ':') } else { @() }
+        & $curl -L --fail --retry 3 --retry-delay 2 -C - --ssl-revoke-best-effort --progress-bar -A $script:UserAgent @proxyArgs -o $part $Url
         if ($LASTEXITCODE -ne 0) {
-            throw "Download fehlgeschlagen (curl Exit-Code $LASTEXITCODE): $Url"
+            Write-Warn2 "curl failed (exit code $LASTEXITCODE) - trying again with PowerShell ..."
+            Remove-Item $part -ErrorAction SilentlyContinue
+            Invoke-WebRequest -Uri $Url -OutFile $part -UseBasicParsing -UserAgent $script:UserAgent
         }
     } else {
         Invoke-WebRequest -Uri $Url -OutFile $part -UseBasicParsing -UserAgent $script:UserAgent
@@ -69,11 +105,11 @@ function Save-CheckedDownload {
         $actual = Get-Sha256 $part
         if ($actual -ne $expected) {
             Remove-Item $part -Force
-            throw "Prüfsumme stimmt nicht für $What (erwartet $expected, erhalten $actual) - Download beschädigt oder verändert."
+            throw "Checksum mismatch for $What (expected $expected, got $actual) - the download is damaged or was altered."
         }
-        Write-Ok "$What heruntergeladen, Prüfsumme stimmt"
+        Write-Ok "$What downloaded, checksum OK"
     } else {
-        Write-Ok "$What heruntergeladen"
+        Write-Ok "$What downloaded"
     }
     Move-Item $part $File -Force
 }
@@ -96,7 +132,7 @@ function Get-GitHubAsset([string]$Repo, [string]$Pattern, [switch]$AllowPrerelea
             }
         }
     }
-    throw "Kein Release-Asset '$Pattern' in github.com/$Repo gefunden."
+    throw "No release asset '$Pattern' found in github.com/$Repo."
 }
 
 # Datei aus einem Hugging-Face-Repo mit ihrer LFS-Prüfsumme.
@@ -105,7 +141,7 @@ function Get-HfFile([string]$Repo, [string]$Path) {
     $dir = if ($dir) { '/' + ($dir -replace '\\', '/') } else { '' }
     $entries = Invoke-Json "https://huggingface.co/api/models/$Repo/tree/main$dir"
     $entry = $entries | Where-Object { $_.path -eq ($Path -replace '\\', '/') } | Select-Object -First 1
-    if (-not $entry) { throw "Datei $Path nicht im Hugging-Face-Repo $Repo gefunden." }
+    if (-not $entry) { throw "File $Path not found in the Hugging Face repository $Repo." }
     $sha = if ($entry.lfs) { $entry.lfs.oid } else { $null }
     $size = if ($entry.lfs) { [long]$entry.lfs.size } else { [long]$entry.size }
     return [pscustomobject]@{
@@ -120,7 +156,7 @@ function Expand-ZipTo([string]$Zip, [string]$Destination) {
     $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
     if (Test-Path $tar) {
         & $tar -xf $Zip -C $Destination
-        if ($LASTEXITCODE -ne 0) { throw "Entpacken von $Zip fehlgeschlagen." }
+        if ($LASTEXITCODE -ne 0) { throw "Extracting $Zip failed." }
     } else {
         Expand-Archive -Path $Zip -DestinationPath $Destination -Force
     }

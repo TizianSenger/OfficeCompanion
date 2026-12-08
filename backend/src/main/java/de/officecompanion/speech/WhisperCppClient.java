@@ -45,7 +45,7 @@ public class WhisperCppClient implements SttClient {
                 .build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (response.statusCode() != 200) {
-            throw new IOException("whisper-server antwortet mit HTTP " + response.statusCode());
+            throw new IOException("whisper-server answered with HTTP " + response.statusCode());
         }
         String text = mapper.readTree(response.body()).path("text").asText("");
         return TranscriptFilter.clean(text);

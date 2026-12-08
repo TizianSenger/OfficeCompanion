@@ -48,20 +48,20 @@ public class DatabaseConfig {
     static String resolveKey(Path dataDir, String envKey) throws IOException {
         if (envKey != null && !envKey.isBlank()) {
             if (!envKey.matches("[0-9a-fA-F]{32,128}")) {
-                throw new IllegalStateException("OC_DB_KEY muss ein Hex-Schlüssel sein");
+                throw new IllegalStateException("OC_DB_KEY must be a hex key");
             }
             return envKey;
         }
         if (Files.exists(dataDir.resolve("db.key.enc"))) {
-            throw new IllegalStateException("Die Datenbank ist mit einem Windows-geschützten Schlüssel verschlüsselt – "
-                    + "das Backend bitte über die App (start.bat) starten.");
+            throw new IllegalStateException("The database is encrypted with a Windows-protected key – "
+                    + "please start the backend through the app (start.bat).");
         }
         Path devKey = dataDir.resolve("dev-db.key");
         if (!Files.exists(devKey)) {
             byte[] bytes = new byte[32];
             new SecureRandom().nextBytes(bytes);
             Files.writeString(devKey, HexFormat.of().formatHex(bytes), StandardCharsets.US_ASCII);
-            log.warn("Entwicklungsmodus: Datenbankschlüssel ungeschützt in {} angelegt", devKey);
+            log.warn("Development mode: database key created unprotected in {}", devKey);
         }
         return Files.readString(devKey, StandardCharsets.US_ASCII).strip();
     }

@@ -110,7 +110,7 @@ class ConversationSessionTest {
 
             @Override
             public String streamChat(List<ChatMessage> msgs, Consumer<String> onDelta, CancelToken cancel) {
-                if (msgs.getFirst().content().startsWith("Fasse")) {
+                if (msgs.getFirst().content().startsWith("Summarize")) {
                     return "Anna plant einen Urlaub in Spanien.";
                 }
                 prompts.add(msgs);
@@ -247,7 +247,7 @@ class ConversationSessionTest {
         var s = session(scripted("Gern."), "x", Duration.ofMinutes(1));
         s.onPersonArrived(Identity.GUEST);
         awaitTtsEnds(1);
-        assertThat(spoken).containsExactly("Hallo Gast!");
+        assertThat(spoken).containsExactly("Hello guest!");
         assertThat(of(ServerMessage.Status.class)).extracting(ServerMessage.Status::dialogState).contains(DialogState.GREETING);
         s.onPlaybackDone(1);
 
@@ -255,8 +255,8 @@ class ConversationSessionTest {
         s.onPersonArrived(Identity.GUEST); // innerhalb der Wartezeit: keine zweite Begrüßung
         s.onUserText("Hilfst du mir?");
         awaitTtsEnds(2);
-        assertThat(spoken).containsExactly("Hallo Gast!", "Gern.");
-        assertThat(prompts.getLast().getFirst().content()).contains("Gast");
+        assertThat(spoken).containsExactly("Hello guest!", "Gern.");
+        assertThat(prompts.getLast().getFirst().content()).contains("guest");
         assertThat(personal.conversations).isEmpty(); // über Gäste wird nichts gespeichert
     }
 
@@ -305,22 +305,22 @@ class ConversationSessionTest {
         s.onPersonArrived(Identity.GUEST);
         awaitTtsEnds(1);
 
-        s.onUserText("Hey, lern mich kennen!");
-        awaitSpoken("Bist du damit einverstanden");
-        assertThat(spoken).anyMatch(t -> t.contains("keine Fotos"));
+        s.onUserText("Hey, get to know me!");
+        awaitSpoken("Do you agree?");
+        assertThat(spoken).anyMatch(t -> t.contains("no photos"));
         assertThat(of(ServerMessage.Enrollment.class)).first().satisfies(e -> {
             assertThat(e.stage()).isEqualTo("consent");
-            assertThat(e.notice()).contains("Zahlenvektor");
+            assertThat(e.notice()).contains("vector of numbers");
         });
 
-        s.onUserText("Ja.");
-        awaitSpoken("Wie heißt du?");
-        s.onUserText("Ich heiße Anna Schmidt.");
-        awaitSpoken("Ich habe Anna Schmidt verstanden.");
-        s.onUserText("Ja, genau.");
-        awaitSpoken("Was ist deine Rolle");
-        s.onUserText("Ich arbeite hier als Entwicklerin.");
-        awaitSpoken("Bitte schau gerade in die Kamera.");
+        s.onUserText("Yes.");
+        awaitSpoken("What's your name?");
+        s.onUserText("My name is Anna Schmidt.");
+        awaitSpoken("I understood Anna Schmidt.");
+        s.onUserText("Yes, exactly.");
+        awaitSpoken("What's your role");
+        s.onUserText("I work here as a developer.");
+        awaitSpoken("Please look straight into the camera.");
         await().atMost(5, TimeUnit.SECONDS).until(() -> capture.sink != null);
 
         // 8 Aufnahmen derselben Person aus leicht unterschiedlichen Winkeln
@@ -331,19 +331,19 @@ class ConversationSessionTest {
             capture.sink.accept(de.officecompanion.face.ArcFaceEmbedder.normalize(v));
             sleep(EnrollmentFlow.SAMPLE_SPACING_MS + 30);
         }
-        awaitSpoken("Ab jetzt erkenne ich dich wieder."); // feste Texte werden satzweise gesprochen
-        assertThat(spoken).contains("Danke, Anna Schmidt!");
+        awaitSpoken("From now on I'll recognize you."); // feste Texte werden satzweise gesprochen
+        assertThat(spoken).contains("Thank you, Anna Schmidt!");
         assertThat(personal.enrolled).singleElement().satisfies(e -> {
             assertThat(e.name()).isEqualTo("Anna Schmidt");
-            assertThat(e.role()).isEqualTo("Entwicklerin");
-            assertThat(e.consent().answer()).isEqualTo("Ja.");
+            assertThat(e.role()).isEqualTo("Developer");
+            assertThat(e.consent().answer()).isEqualTo("Yes.");
             assertThat(e.consent().noticeVersion()).isEqualTo(ConsentNotice.VERSION);
-            assertThat(e.consent().question()).contains("Zahlenvektor").contains("Ja oder Nein");
+            assertThat(e.consent().question()).contains("vector of numbers").contains("yes or no");
             assertThat(e.vectors()).hasSize(8);
         });
         assertThat(capture.sink).isNull();
         assertThat(capture.refreshed).isEqualTo(1);
-        assertThat(spoken).anyMatch(t -> t.contains("leicht nach links"));
+        assertThat(spoken).anyMatch(t -> t.contains("slightly to the left"));
         assertThat(of(ServerMessage.Enrollment.class)).last().extracting(ServerMessage.Enrollment::stage).isEqualTo("done");
     }
 
@@ -352,11 +352,11 @@ class ConversationSessionTest {
         var s = session(scripted("–"), "x", Duration.ofMinutes(1));
         s.onPersonArrived(Identity.GUEST);
         awaitTtsEnds(1);
-        s.onUserText("Lern mich kennen");
-        awaitSpoken("Bist du damit einverstanden");
+        s.onUserText("Get to know me");
+        awaitSpoken("Do you agree?");
 
-        s.onUserText("Ja, aber nur kurz");
-        awaitSpoken("dann speichere ich nichts");
+        s.onUserText("Yes, but only briefly");
+        awaitSpoken("then I won't store anything");
         assertThat(personal.enrolled).isEmpty();
         assertThat(capture.sink).isNull();
         assertThat(of(ServerMessage.Enrollment.class)).last().extracting(ServerMessage.Enrollment::stage).isEqualTo("aborted");
@@ -372,17 +372,17 @@ class ConversationSessionTest {
         capture.single = false;
         s.onPersonArrived(Identity.GUEST);
         awaitTtsEnds(1);
-        s.onUserText("Lern mich kennen");
-        awaitSpoken("Dafür muss ich dich sehen");
+        s.onUserText("Get to know me");
+        awaitSpoken("For that I need to see you");
         assertThat(of(ServerMessage.Enrollment.class)).isEmpty();
 
         capture.single = true;
         s.onEnrollmentStart();
-        awaitSpoken("Bist du damit einverstanden");
+        awaitSpoken("Do you agree?");
         s.onEnrollmentConsent(true);
-        awaitSpoken("Wie heißt du?");
-        s.onUserText("Abbrechen");
-        awaitSpoken("Ich habe nichts gespeichert");
+        awaitSpoken("What's your name?");
+        s.onUserText("Cancel");
+        awaitSpoken("I haven't stored anything");
         assertThat(personal.enrolled).isEmpty();
     }
 
@@ -400,11 +400,11 @@ class ConversationSessionTest {
         personal.remember(anna.personId(), "fakt", "Anna trinkt gern Tee.");
         s.onPersonArrived(anna);
         awaitTtsEnds(1);
-        assertThat(spoken.getFirst()).startsWith("Hallo Anna!");
+        assertThat(spoken.getFirst()).startsWith("Hello Anna!");
 
-        s.onUserText("Was weißt du über mich?");
-        awaitSpoken("Das habe ich über dich gespeichert");
-        assertThat(String.join(" ", spoken)).contains("Entwicklerin").contains("Anna trinkt gern Tee").contains("keine Fotos");
+        s.onUserText("What do you know about me?");
+        awaitSpoken("This is what I have stored about you");
+        assertThat(String.join(" ", spoken)).contains("Entwicklerin").contains("Anna trinkt gern Tee").contains("no photos");
         assertThat(of(ServerMessage.MyData.class)).singleElement().satisfies(d -> {
             assertThat(d.name()).isEqualTo("Anna");
             assertThat(d.memories()).hasSize(1);
@@ -418,16 +418,16 @@ class ConversationSessionTest {
         s.onPersonArrived(anna);
         awaitTtsEnds(1);
 
-        s.onUserText("Vergiss mich");
-        awaitSpoken("Soll ich wirklich alles über dich löschen");
-        s.onUserText("Nein, lieber doch nicht");
-        awaitSpoken("ich lösche nichts");
+        s.onUserText("Forget me");
+        awaitSpoken("Do you really want me to delete everything");
+        s.onUserText("No, better not");
+        awaitSpoken("I won't delete anything");
         assertThat(personal.forgotten).isEmpty();
 
-        s.onUserText("Bitte vergiss mich");
-        await().atMost(10, TimeUnit.SECONDS).until(() -> spoken.stream().filter(t -> t.contains("wirklich alles")).count() == 2);
-        s.onUserText("Ja");
-        awaitSpoken("Ich habe alles über dich gelöscht");
+        s.onUserText("Please forget me");
+        await().atMost(10, TimeUnit.SECONDS).until(() -> spoken.stream().filter(t -> t.contains("really want me to delete everything")).count() == 2);
+        s.onUserText("Yes");
+        awaitSpoken("I have deleted everything about you");
         assertThat(personal.forgotten).containsExactly(anna.personId());
         assertThat(capture.refreshed).isEqualTo(1);
         assertThat(personal.conversations).isEmpty(); // keine Zusammenfassung für gelöschte Person
@@ -454,7 +454,7 @@ class ConversationSessionTest {
                     assertThat(tools).extracting(ToolSpec::name).containsExactly("merke_dir", "suche_erinnerung");
                     return new Result("", List.of(new ToolCall("c1", "merke_dir", Map.of("fakt", "Anna mag grünen Tee."))));
                 }
-                assertThat(msgs.getLast().content()).isEqualTo("Gespeichert.");
+                assertThat(msgs.getLast().content()).isEqualTo("Saved.");
                 onDelta.accept("Alles klar, merke ich mir.");
                 return new Result("Alles klar, merke ich mir.", List.of());
             }
@@ -470,7 +470,7 @@ class ConversationSessionTest {
         String system = prompts.getFirst().getFirst().content();
         assertThat(system).contains("Anna (Entwicklerin)").contains("Anna arbeitet im dritten Stock.");
         assertThat(personal.memories).extracting(m -> m.text()).contains("Anna mag grünen Tee.");
-        assertThat(of(ServerMessage.Notice.class)).extracting(ServerMessage.Notice::text).contains("Gemerkt: Anna mag grünen Tee.");
+        assertThat(of(ServerMessage.Notice.class)).extracting(ServerMessage.Notice::text).contains("Remembered: Anna mag grünen Tee.");
 
         // Gesprächsende: Zusammenfassung wird gespeichert
         s.onPersonLeft();

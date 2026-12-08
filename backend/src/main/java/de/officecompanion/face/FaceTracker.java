@@ -14,6 +14,7 @@ public final class FaceTracker {
     public static final class Track {
         final int id;
         float[] box;
+        float[] landmarks;
         float score;
         Identity identity;
         long lastIdentifiedNanos;
@@ -22,6 +23,7 @@ public final class FaceTracker {
         Track(int id, DetectedFace face, long now) {
             this.id = id;
             this.box = face.box();
+            this.landmarks = face.landmarks();
             this.score = face.score();
             this.lastSeenNanos = now;
         }
@@ -32,6 +34,14 @@ public final class FaceTracker {
 
         public float[] box() {
             return box;
+        }
+
+        public float[] landmarks() {
+            return landmarks;
+        }
+
+        public float score() {
+            return score;
         }
 
         public Identity identity() {
@@ -83,6 +93,7 @@ public final class FaceTracker {
             } else {
                 free.remove(best);
                 best.box = face.box();
+                best.landmarks = face.landmarks();
                 best.score = face.score();
                 best.lastSeenNanos = now;
             }

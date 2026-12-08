@@ -46,7 +46,7 @@ public class LifecycleControl {
                 || !MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8), given.getBytes(StandardCharsets.UTF_8))) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
-        log.info("Beenden angefordert");
+        log.info("Shutdown requested");
         exitSoon();
         return ResponseEntity.accepted().build();
     }
@@ -58,11 +58,11 @@ public class LifecycleControl {
         }
         ProcessHandle.of(Long.parseLong(parentPid)).ifPresentOrElse(
                 parent -> parent.onExit().thenRun(() -> {
-                    log.info("Elternprozess {} beendet – Backend fährt herunter", parentPid);
+                    log.info("Parent process {} ended – shutting down backend", parentPid);
                     exitSoon();
                 }),
                 () -> {
-                    log.info("Elternprozess {} existiert nicht mehr – Backend fährt herunter", parentPid);
+                    log.info("Parent process {} no longer exists – shutting down backend", parentPid);
                     exitSoon();
                 });
     }

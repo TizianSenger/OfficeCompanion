@@ -2,15 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { AiCore } from './components/AiCore'
 
 const PHASE_TITLE: Record<BootStatus['phase'], string> = {
-  setup: 'Einrichtung',
-  backend: 'Systemstart',
-  ready: 'Bereit',
-  error: 'Start fehlgeschlagen'
+  setup: 'Setup',
+  backend: 'Starting system',
+  ready: 'Ready',
+  error: 'Start failed'
 }
 
-/** Liefert den Startstatus aus dem Electron-Hauptprozess (im Browser: sofort bereit). */
+/** Startstatus aus dem Electron-Hauptprozess (im Browser: sofort bereit). */
 export function useBootStatus(): BootStatus {
-  const [status, setStatus] = useState<BootStatus>({ phase: 'backend', message: 'Starte …', log: [] })
+  const [status, setStatus] = useState<BootStatus>({ phase: 'backend', message: 'Starting …', log: [] })
   useEffect(() => {
     const bridge = window.officeCompanion
     if (!bridge) {
@@ -55,9 +55,14 @@ export function BootScreen({ status }: { status: BootStatus }) {
           </pre>
         )}
         {status.phase === 'error' && (
-          <button className="neon-button" onClick={() => void window.officeCompanion?.boot.retry()}>
-            Erneut versuchen
-          </button>
+          <div className="boot-actions">
+            <button className="neon-button" onClick={() => void window.officeCompanion?.boot.retry()}>
+              Try again
+            </button>
+            <button className="neon-button danger" onClick={() => void window.officeCompanion?.app.quit()}>
+              Shut down
+            </button>
+          </div>
         )}
       </div>
     </div>

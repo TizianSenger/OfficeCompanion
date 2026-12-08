@@ -52,7 +52,7 @@ public final class VisionSession implements AutoCloseable, FaceCapture {
         this.listener = listener;
         var cfg = faces.config();
         this.tracker = new FaceTracker(cfg.reidentifyEvery().toNanos());
-        this.presence = new PresenceTracker(cfg.arriveFrames(), cfg.leaveTimeout().toNanos());
+        this.presence = new PresenceTracker(cfg.arriveAfter().toNanos(), cfg.leaveTimeout().toNanos());
         this.worker = Thread.ofVirtual().name("vision").start(this::loop);
     }
 
@@ -92,7 +92,7 @@ public final class VisionSession implements AutoCloseable, FaceCapture {
                 return;
             } catch (Exception e) {
                 if (!warnedOnce) {
-                    log.warn("Bildauswertung fehlgeschlagen: {}", e.getMessage());
+                    log.warn("Image analysis failed: {}", e.getMessage());
                     warnedOnce = true;
                 }
             }
@@ -126,10 +126,16 @@ public final class VisionSession implements AutoCloseable, FaceCapture {
         var boxes = new ArrayList<ServerMessage.FaceBox>(tracks.size());
         for (FaceTracker.Track t : tracks) {
             float[] b = t.box();
-            boxes.add(new ServerMessage.FaceBox(
+            float[] lm = new float[10];
+            float[] src = t.landmarks();
+            for (int i = 0; i < 5 && src != null; i++) {
+                lm[2 * i] = clamp(src[2 * i] / image.width());
+                lm[2 * i + 1] = clamp(src[2 * i + 1] / image.height());
+            }
+            boxes.add(new ServerMessage.FaceBox(t.id(),
                     clamp(b[0] / image.width()), clamp(b[1] / image.height()),
                     clamp((b[2] - b[0]) / image.width()), clamp((b[3] - b[1]) / image.height()),
-                    t.identity().label(), t.identity().known()));
+                    lm, t.score(), t.identity().label(), t.identity().known(), t.identity().similarity()));
         }
         listener.send(new ServerMessage.Faces(boxes, ms));
         handle(presence.update(tracks.isEmpty() ? null : tracks.getFirst().identity(), now));

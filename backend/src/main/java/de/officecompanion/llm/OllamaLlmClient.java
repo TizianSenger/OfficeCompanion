@@ -41,7 +41,7 @@ public class OllamaLlmClient implements LlmClient {
             tags = http.send(HttpRequest.newBuilder(config.baseUrl().resolve("/api/tags"))
                     .timeout(Duration.ofSeconds(5)).GET().build(), HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) {
-            throw new IOException("Ollama ist unter " + config.baseUrl() + " nicht erreichbar – läuft Ollama?", e);
+            throw new IOException("Ollama is not reachable at " + config.baseUrl() + " – is Ollama running?", e);
         }
         boolean found = false;
         for (JsonNode m : mapper.readTree(tags.body()).path("models")) {
@@ -52,14 +52,14 @@ public class OllamaLlmClient implements LlmClient {
             }
         }
         if (!found) {
-            throw new IllegalStateException("Modell '" + config.model() + "' ist in Ollama nicht installiert – "
-                    + "bitte unter Einstellungen → Sprachmodell ein installiertes Modell wählen");
+            throw new IllegalStateException("Model '" + config.model() + "' is not installed in Ollama – "
+                    + "please choose an installed model under Settings → Language model");
         }
         // Modell mit genau den Optionen laden, die später verwendet werden (sonst lädt Ollama neu).
         ObjectNode body = baseRequest(List.of(), List.of(), false);
         HttpResponse<String> load = http.send(post(body, Duration.ofMinutes(5)), HttpResponse.BodyHandlers.ofString());
         if (load.statusCode() != 200) {
-            throw new IOException("Ollama konnte das Modell nicht laden: HTTP " + load.statusCode() + " " + load.body());
+            throw new IOException("Ollama could not load the model: HTTP " + load.statusCode() + " " + load.body());
         }
     }
 
@@ -88,7 +88,7 @@ public class OllamaLlmClient implements LlmClient {
                     toolsUnsupported = true;
                     return chat(messages, List.of(), onDelta, cancel);
                 }
-                throw new IOException("Ollama antwortet mit HTTP " + response.statusCode() + ": " + error);
+                throw new IOException("Ollama answered with HTTP " + response.statusCode() + ": " + error);
             }
             Iterator<String> it = lines.iterator();
             while (!cancel.isCancelled() && it.hasNext()) {

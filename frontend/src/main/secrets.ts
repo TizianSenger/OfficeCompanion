@@ -17,7 +17,7 @@ export function databaseKey(home: string): string {
   if (existsSync(file)) {
     const content = readFileSync(file, 'utf8').trim()
     if (!content.startsWith('dpapi:')) {
-      throw new Error(`Unbekanntes Format der Schlüsseldatei ${file}.`)
+      throw new Error(`Unknown format of the key file ${file}.`)
     }
     return dpapi('Unprotect', content.substring('dpapi:'.length))
   }
@@ -26,7 +26,7 @@ export function databaseKey(home: string): string {
   const protectedKey = dpapi('Protect', key)
   writeFileSync(file, `dpapi:${protectedKey}\n`)
   // Gegenprobe: lässt er sich wieder lesen?
-  if (dpapi('Unprotect', protectedKey) !== key) throw new Error('DPAPI-Gegenprobe fehlgeschlagen.')
+  if (dpapi('Unprotect', protectedKey) !== key) throw new Error('DPAPI cross-check failed.')
   return key
 }
 
@@ -46,8 +46,8 @@ function dpapi(mode: 'Protect' | 'Unprotect', value: string): string {
   if (result.status !== 0 || !out) {
     throw new Error(
       mode === 'Unprotect'
-        ? 'Der Datenbankschlüssel lässt sich nicht entschlüsseln – wurde der Datenordner von einem anderen Windows-Konto oder Rechner kopiert?'
-        : `Windows-DPAPI nicht verfügbar: ${(result.stderr ?? '').trim()}`
+        ? 'The database key cannot be decrypted – was the data folder copied from another Windows account or computer?'
+        : `Windows DPAPI not available: ${(result.stderr ?? '').trim()}`
     )
   }
   return out

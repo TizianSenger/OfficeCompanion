@@ -6,23 +6,22 @@ import java.util.regex.Pattern;
 
 /**
  * Entfernt typische Whisper-Halluzinationen bei Stille oder Geräuschen
- * (z. B. "Untertitel im Auftrag des ZDF", "[Musik]").
+ * (z. B. "Thanks for watching!", "[Music]").
  */
 public final class TranscriptFilter {
 
     private static final Pattern BRACKETED = Pattern.compile("\\[[^]]*]|\\([^)]*\\)|\\*[^*]*\\*");
     private static final Pattern NO_LETTERS = Pattern.compile("^[^\\p{L}\\p{N}]*$");
     private static final List<String> HALLUCINATIONS = List.of(
-            "untertitel im auftrag des zdf",
-            "untertitel der amara.org-community",
-            "untertitelung des zdf",
-            "untertitel von stephanie geiges",
-            "copyright wdr",
-            "vielen dank fürs zuschauen",
-            "vielen dank für's zuschauen",
-            "danke fürs zuschauen",
-            "swr 2021",
-            "musik");
+            "thanks for watching",
+            "thank you for watching",
+            "thank you so much for watching",
+            "please subscribe to my channel",
+            "don't forget to like and subscribe",
+            "subtitles by the amara.org community",
+            "transcription by castingwords",
+            "music",
+            "you");
 
     private TranscriptFilter() {
     }
@@ -35,7 +34,7 @@ public final class TranscriptFilter {
         if (NO_LETTERS.matcher(text).matches()) {
             return "";
         }
-        String normalized = text.toLowerCase(Locale.GERMAN).replaceAll("[.!?,…]+$", "").strip();
+        String normalized = text.toLowerCase(Locale.ENGLISH).replaceAll("[.!?,…]+$", "").strip();
         for (String h : HALLUCINATIONS) {
             // Lange, sehr spezifische Floskeln auch mit kurzem Anhang verwerfen; kurze nur bei exakter Übereinstimmung.
             boolean prefixMatch = h.length() >= 15 && normalized.startsWith(h) && normalized.length() < h.length() + 25;

@@ -16,7 +16,7 @@ public final class TestConfigs {
     }
 
     public static OfficeCompanionProperties.Stt stt(URI baseUrl) {
-        return new OfficeCompanionProperties.Stt(baseUrl, false, "model.bin", "de", 4, Duration.ofSeconds(5));
+        return new OfficeCompanionProperties.Stt(baseUrl, false, "model.bin", "en", 4, Duration.ofSeconds(5));
     }
 
     public static OfficeCompanionProperties.Conversation conversation(Duration idle) {
@@ -25,7 +25,7 @@ public final class TestConfigs {
 
     public static OfficeCompanionProperties.Face face() {
         return new OfficeCompanionProperties.Face(true, "det.onnx", "rec.onnx", 320, 0.5f, 0.4f, 60,
-                Duration.ofSeconds(3), 2, Duration.ofSeconds(6), true, "Hallo Gast!", Duration.ofMinutes(2), 0);
+                Duration.ofSeconds(3), Duration.ofSeconds(1), Duration.ofSeconds(6), true, "Hello guest!", Duration.ofMinutes(2), 0);
     }
 
     public static OfficeCompanionProperties.Assistant assistant() {

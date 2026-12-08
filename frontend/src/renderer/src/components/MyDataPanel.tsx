@@ -7,52 +7,52 @@ interface Props {
   onClose: () => void
 }
 
-const TYPE_LABEL: Record<string, string> = {
-  fakt: 'Fakt',
-  notiz: 'Notiz',
-  gespraechszusammenfassung: 'Gespräch'
+export const TYPE_LABEL: Record<string, string> = {
+  fakt: 'Fact',
+  notiz: 'Note',
+  gespraechszusammenfassung: 'Conversation'
 }
 
 export const formatDate = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : '–'
+  iso ? new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '–'
 
-/** Alles, was über die gerade erkannte Person gespeichert ist – mit Löschen einzelner Einträge. */
+/** Everything stored about the currently recognized person – with deletion of individual entries. */
 export function MyDataPanel({ data, onDelete, onForget, onClose }: Props) {
   return (
     <div className="overlay" onClick={onClose}>
       <div className="panel mydata-panel" onClick={(e) => e.stopPropagation()}>
         <header className="panel-head">
-          <h2>Meine Daten</h2>
+          <h2>My data</h2>
           <button className="chip-button" onClick={onClose}>
-            Schließen
+            Close
           </button>
         </header>
 
         <dl className="facts">
           <dt>Name</dt>
           <dd>{data.name}</dd>
-          <dt>Rolle</dt>
+          <dt>Role</dt>
           <dd>{data.role || '–'}</dd>
-          <dt>Einwilligung</dt>
+          <dt>Consent</dt>
           <dd>
-            {formatDate(data.consentAt)} {data.noticeVersion && <span className="dim">(Hinweistext v{data.noticeVersion})</span>}
+            {formatDate(data.consentAt)} {data.noticeVersion && <span className="dim">(notice v{data.noticeVersion})</span>}
           </dd>
-          <dt>Gesichtsmerkmale</dt>
-          <dd>{data.faceVectors} Zahlenvektoren – keine Fotos</dd>
-          <dt>Gespräche</dt>
+          <dt>Face features</dt>
+          <dd>{data.faceVectors} number vectors – no photos</dd>
+          <dt>Conversations</dt>
           <dd>{data.conversations}</dd>
         </dl>
 
-        <h3 className="section-title">Erinnerungen ({data.memories.length})</h3>
+        <h3 className="section-title">Memories ({data.memories.length})</h3>
         <div className="memory-list">
-          {data.memories.length === 0 && <p className="dim">Noch keine Erinnerungen.</p>}
+          {data.memories.length === 0 && <p className="dim">No memories yet.</p>}
           {data.memories.map((m) => (
             <div key={m.id} className="memory-item">
               <span className={`tag tag-${m.type}`}>{TYPE_LABEL[m.type] ?? m.type}</span>
               <span className="memory-text">{m.text}</span>
               <span className="dim mono small">{formatDate(m.createdAt)}</span>
-              <button className="chip-button" onClick={() => onDelete(m.id)} title="Löschen">
-                Löschen
+              <button className="chip-button" onClick={() => onDelete(m.id)} title="Delete">
+                Delete
               </button>
             </div>
           ))}
@@ -60,9 +60,9 @@ export function MyDataPanel({ data, onDelete, onForget, onClose }: Props) {
 
         <footer className="mydata-foot">
           <button className="neon-button danger" onClick={onForget}>
-            Vergiss mich – alles löschen
+            Forget me – delete everything
           </button>
-          <span className="dim">Ich frage zur Sicherheit noch einmal nach.</span>
+          <span className="dim">I'll ask once more to be sure.</span>
         </footer>
       </div>
     </div>

@@ -17,7 +17,7 @@ public final class LocalOnlyGuard {
     public static URI requireLocal(String what, URI uri) {
         String host = uri.getHost();
         if (host == null || !LOOPBACK.contains(host.toLowerCase())) {
-            throw new IllegalStateException(what + " muss auf localhost laufen (Datenschutz), konfiguriert ist: " + uri);
+            throw new IllegalStateException(what + " must run on localhost (privacy), configured: " + uri);
         }
         return uri;
     }

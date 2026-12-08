@@ -61,7 +61,7 @@ public final class ManagedProcess implements AutoCloseable {
         builder.environment().remove("OC_CONTROL_TOKEN");
         builder.environment().putAll(environment);
         process = builder.start();
-        log.info("{} gestartet (PID {})", name, process.pid());
+        log.info("{} started (PID {})", name, process.pid());
         Thread.ofVirtual().name(name + "-output").start(this::drainOutput);
     }
 
@@ -88,7 +88,7 @@ public final class ManagedProcess implements AutoCloseable {
         long deadline = System.nanoTime() + timeout.toNanos();
         while (System.nanoTime() < deadline) {
             if (!process.isAlive()) {
-                throw new IllegalStateException(name + " hat sich beim Start beendet (Exit-Code "
+                throw new IllegalStateException(name + " exited during startup (exit code "
                         + process.exitValue() + "):\n" + startupOutputText());
             }
             if (isHealthy(http, healthUrl)) {
@@ -100,7 +100,7 @@ public final class ManagedProcess implements AutoCloseable {
             }
             Thread.sleep(250);
         }
-        throw new IllegalStateException(name + " war nach " + timeout.toSeconds() + " s nicht bereit:\n" + startupOutputText());
+        throw new IllegalStateException(name + " was not ready after " + timeout.toSeconds() + " s:\n" + startupOutputText());
     }
 
     public boolean isAlive() {
@@ -142,6 +142,6 @@ public final class ManagedProcess implements AutoCloseable {
             Thread.currentThread().interrupt();
             process.destroyForcibly();
         }
-        log.info("{} beendet", name);
+        log.info("{} stopped", name);
     }
 }

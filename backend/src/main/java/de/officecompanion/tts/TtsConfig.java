@@ -16,7 +16,7 @@ public class TtsConfig {
         return switch (tts.engine().toLowerCase()) {
             case "piper" -> new PiperTtsEngine(http, mapper, tts.piper());
             case "kokoro" -> new KokoroTtsEngine(http, mapper, tts.kokoro());
-            default -> throw new IllegalStateException("Unbekannte TTS-Engine: " + tts.engine() + " (erlaubt: piper, kokoro)");
+            default -> throw new IllegalStateException("Unknown TTS engine: " + tts.engine() + " (allowed: piper, kokoro)");
         };
     }
 }

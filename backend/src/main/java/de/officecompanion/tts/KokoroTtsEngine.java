@@ -14,7 +14,7 @@ import java.util.Map;
  * Kokoro über einen OpenAI-kompatiblen Sprach-Endpunkt ({@code POST /v1/audio/speech}),
  * z. B. Kokoro-FastAPI. Der Server wird nicht vom Backend gestartet.
  *
- * <p>Hinweis: Kokoro hat (Stand heute) keine deutsche Stimme; für Deutsch ist Piper die Standardwahl.
+ * <p>Kokoro hat gute englische Stimmen (z. B. af_heart) – eine Alternative zu Piper.
  */
 public class KokoroTtsEngine implements TtsEngine {
 
@@ -35,7 +35,7 @@ public class KokoroTtsEngine implements TtsEngine {
 
     @Override
     public void warmUp() throws IOException, InterruptedException {
-        synthesizeWav("Hallo.");
+        synthesizeWav("Hello.");
     }
 
     @Override
@@ -52,10 +52,10 @@ public class KokoroTtsEngine implements TtsEngine {
         try {
             response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
         } catch (IOException e) {
-            throw new IOException("Kokoro-Server unter " + config.baseUrl() + " nicht erreichbar", e);
+            throw new IOException("Kokoro server not reachable at " + config.baseUrl(), e);
         }
         if (response.statusCode() != 200) {
-            throw new IOException("Kokoro antwortet mit HTTP " + response.statusCode());
+            throw new IOException("Kokoro answered with HTTP " + response.statusCode());
         }
         return response.body();
     }

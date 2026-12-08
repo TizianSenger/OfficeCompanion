@@ -45,12 +45,12 @@ public class EmbeddingClient {
         }
         HttpResponse<String> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
-            throw new IOException("Embedding-Modell " + model + ": HTTP " + response.statusCode() + " " + response.body());
+            throw new IOException("Embedding model " + model + ": HTTP " + response.statusCode() + " " + response.body());
         }
         JsonNode root = mapper.readTree(response.body());
         JsonNode vector = ollama ? root.path("embeddings").path(0) : root.path("data").path(0).path("embedding");
         if (!vector.isArray() || vector.isEmpty()) {
-            throw new IOException("Leere Antwort vom Embedding-Modell " + model);
+            throw new IOException("Empty answer from embedding model " + model);
         }
         float[] out = new float[vector.size()];
         for (int i = 0; i < out.length; i++) {

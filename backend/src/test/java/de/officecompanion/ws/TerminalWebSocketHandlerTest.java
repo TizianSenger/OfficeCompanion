@@ -82,7 +82,7 @@ class TerminalWebSocketHandlerTest {
         try (WebSocketSession session = connect("app://officecompanion")) {
             session.sendMessage(new TextMessage("{\"type\":\"user_text\",\"text\":\"Hallo\"}"));
             assertThat(nextOfType("transcript").get("text").asText()).isEqualTo("Hallo");
-            assertThat(nextOfType("error").get("message").asText()).contains("Sprachmodell");
+            assertThat(nextOfType("error").get("message").asText()).contains("language model");
         }
     }
 

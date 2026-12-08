@@ -6,15 +6,15 @@ package de.officecompanion.dialog;
  */
 public final class ConsentNotice {
 
-    public static final String VERSION = "1";
+    public static final String VERSION = "2-en";
 
     public static final String TEXT = """
-            Wenn du einverstanden bist, speichere ich verschlüsselt auf diesem Rechner: \
-            Merkmale deines Gesichts als Zahlenvektor – keine Fotos –, deinen Namen, deine Rolle \
-            und Notizen aus unseren Gesprächen. Nichts davon verlässt diesen Rechner. \
-            Du kannst jederzeit fragen, was ich über dich weiß, und mit "Vergiss mich" alles löschen.""";
+            If you agree, I will store the following, encrypted, on this computer: \
+            features of your face as a vector of numbers – no photos –, your name, your role \
+            and notes from our conversations. None of it ever leaves this computer. \
+            You can ask me at any time what I know about you, and say "Forget me" to delete everything.""";
 
-    public static final String QUESTION = "Bist du damit einverstanden? Bitte antworte mit Ja oder Nein.";
+    public static final String QUESTION = "Do you agree? Please answer yes or no.";
 
     private ConsentNotice() {
     }

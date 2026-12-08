@@ -82,7 +82,7 @@ class AdminApiTest {
         ((com.fasterxml.jackson.databind.node.ObjectNode) changed.path("llm")).put("baseUrl", "http://api.example.com");
         var remote = rest.exchange("/api/admin/settings", HttpMethod.PUT, json(changed, token2), String.class);
         assertThat(remote.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(remote.getBody()).contains("auf diesem Rechner");
+        assertThat(remote.getBody()).contains("on this computer");
 
         // Personen: anlegen (wie nach dem Kennenlernen), ansehen, Erinnerung hinzufügen/löschen, Person löschen
         long id = persons.createWithConsent("Anna", "Entwicklerin",

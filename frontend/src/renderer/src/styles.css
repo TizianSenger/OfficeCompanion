@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    OfficeCompanion – Space / Cyberpunk
    Dunkel, Neon in Cyan, Blau und Violett, Glas-Panels mit abgeschrägten Ecken.
    ========================================================================== */
@@ -491,7 +491,6 @@ body,
   height: 100%;
   object-fit: cover;
   transform: scaleX(-1);
-  filter: saturate(0.85) contrast(1.05) hue-rotate(-8deg);
   opacity: 0;
   transition: opacity 0.5s;
 }
@@ -1451,3 +1450,30 @@ body,
   text-align: center;
 }
 
+
+/* Canvas-Overlay für Gesichtsmarker */
+canvas.face-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.icon-button.power:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+  transform: none;
+  box-shadow: 0 0 12px rgba(255, 61, 127, 0.5);
+}
+
+.quit-panel {
+  width: min(520px, 92vw);
+  padding: 20px 24px;
+}
+
+.boot-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+}

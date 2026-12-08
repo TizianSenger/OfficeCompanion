@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { formatDate } from '../components/MyDataPanel'
+import { formatDate, TYPE_LABEL } from '../components/MyDataPanel'
 import type { AdminApi, PersonDetail, PersonSummary } from './api'
 
-const TYPE_LABEL: Record<string, string> = {
-  fakt: 'Fakt',
-  notiz: 'Notiz',
-  gespraechszusammenfassung: 'Gespräch'
-}
-
-/** Alle Personen mit Einwilligung und ihr Gedächtnis: ansehen, bearbeiten, löschen. */
+/** Everyone who agreed, and their memory: view, edit, delete. */
 export function MemoryAdmin({ api }: { api: AdminApi }) {
   const [persons, setPersons] = useState<PersonSummary[]>([])
   const [selected, setSelected] = useState<PersonDetail | null>(null)
@@ -56,14 +50,14 @@ export function MemoryAdmin({ api }: { api: AdminApi }) {
   return (
     <div className="memory-admin">
       <div className="person-list">
-        <p className="section-title">Personen ({persons.length})</p>
-        {persons.length === 0 && <p className="dim">Noch niemand. Personen kommen über „Lern mich kennen“ dazu – nur mit Einwilligung.</p>}
+        <p className="section-title">People ({persons.length})</p>
+        {persons.length === 0 && <p className="dim">Nobody yet. People are added via “Get to know me” – only with their consent.</p>}
         {persons.map((p) => (
           <button key={p.id} className={`person-row ${selected?.person.id === p.id ? 'active' : ''}`} onClick={() => void open(p.id)}>
             <span className="person-name">{p.name}</span>
             <span className="dim small">{p.role || '–'}</span>
             <span className="dim mono small">
-              {p.memories} Erinnerungen · {p.faceVectors} Vektoren
+              {p.memories} memories · {p.faceVectors} vectors
             </span>
           </button>
         ))}
@@ -71,14 +65,14 @@ export function MemoryAdmin({ api }: { api: AdminApi }) {
 
       <div className="person-detail">
         {error && <p className="form-error">{error}</p>}
-        {!selected && <p className="dim">Person auswählen.</p>}
+        {!selected && <p className="dim">Select a person.</p>}
         {selected && (
           <>
             <header className="detail-head">
               {edit ? (
                 <div className="inline">
                   <input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="Name" />
-                  <input value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value })} placeholder="Rolle" />
+                  <input value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value })} placeholder="Role" />
                   <button
                     className="chip-button"
                     onClick={() =>
@@ -88,7 +82,7 @@ export function MemoryAdmin({ api }: { api: AdminApi }) {
                       )
                     }
                   >
-                    Speichern
+                    Save
                   </button>
                 </div>
               ) : (
@@ -97,29 +91,29 @@ export function MemoryAdmin({ api }: { api: AdminApi }) {
                     {selected.person.name} <span className="dim">{selected.person.role}</span>
                   </h3>
                   <button className="chip-button" onClick={() => setEdit({ name: selected.person.name, role: selected.person.role ?? '' })}>
-                    Bearbeiten
+                    Edit
                   </button>
                 </>
               )}
             </header>
             <dl className="facts">
-              <dt>Angelegt</dt>
+              <dt>Created</dt>
               <dd>{formatDate(selected.person.createdAt)}</dd>
-              <dt>Einwilligung</dt>
+              <dt>Consent</dt>
               <dd>
                 {selected.consents.map((c) => (
                   <span key={c.timestamp}>
-                    {formatDate(c.timestamp)} – Antwort „{c.answer}“ (Hinweistext v{c.noticeVersion})
+                    {formatDate(c.timestamp)} – answer “{c.answer}” (notice v{c.noticeVersion})
                   </span>
                 ))}
               </dd>
-              <dt>Gesichtsmerkmale</dt>
-              <dd>{selected.faceVectors} Zahlenvektoren</dd>
-              <dt>Gespräche</dt>
+              <dt>Face features</dt>
+              <dd>{selected.faceVectors} number vectors</dd>
+              <dt>Conversations</dt>
               <dd>{selected.conversations.length}</dd>
             </dl>
 
-            <p className="section-title">Erinnerungen ({selected.memories.length})</p>
+            <p className="section-title">Memories ({selected.memories.length})</p>
             <div className="memory-list">
               {selected.memories.map((m) => (
                 <div key={m.id} className="memory-item">
@@ -127,13 +121,13 @@ export function MemoryAdmin({ api }: { api: AdminApi }) {
                   <span className="memory-text">{m.text}</span>
                   <span className="dim mono small">{formatDate(m.createdAt)}</span>
                   <button className="chip-button" onClick={() => void act(() => api.deleteMemory(m.id), () => open(selected.person.id))}>
-                    Löschen
+                    Delete
                   </button>
                 </div>
               ))}
             </div>
             <div className="inline add-note">
-              <input value={newNote} onChange={(e) => setNewNote(e.target.value)} placeholder="Notiz hinzufügen …" />
+              <input value={newNote} onChange={(e) => setNewNote(e.target.value)} placeholder="Add a note …" />
               <button
                 className="chip-button"
                 disabled={!newNote.trim()}
@@ -147,14 +141,14 @@ export function MemoryAdmin({ api }: { api: AdminApi }) {
                   )
                 }
               >
-                Hinzufügen
+                Add
               </button>
             </div>
 
             <div className="danger-zone">
               {confirmDelete ? (
                 <>
-                  <span>Wirklich alles über {selected.person.name} löschen?</span>
+                  <span>Really delete everything about {selected.person.name}?</span>
                   <button
                     className="neon-button danger"
                     onClick={() =>
@@ -164,15 +158,15 @@ export function MemoryAdmin({ api }: { api: AdminApi }) {
                       )
                     }
                   >
-                    Endgültig löschen
+                    Delete permanently
                   </button>
                   <button className="chip-button" onClick={() => setConfirmDelete(false)}>
-                    Abbrechen
+                    Cancel
                   </button>
                 </>
               ) : (
                 <button className="neon-button danger" onClick={() => setConfirmDelete(true)}>
-                  Person vollständig löschen
+                  Delete person completely
                 </button>
               )}
             </div>

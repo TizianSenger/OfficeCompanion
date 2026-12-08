@@ -9,6 +9,6 @@ public record Identity(boolean known, Long personId, String name, float similari
     public static final Identity GUEST = new Identity(false, null, null, 0f);
 
     public String label() {
-        return known ? name : "Gast";
+        return known ? name : "Guest";
     }
 }

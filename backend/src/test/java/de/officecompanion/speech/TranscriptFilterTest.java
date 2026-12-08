@@ -8,26 +8,27 @@ class TranscriptFilterTest {
 
     @Test
     void keepsNormalSpeech() {
-        assertThat(TranscriptFilter.clean(" Guten Morgen, wie geht's?\n")).isEqualTo("Guten Morgen, wie geht's?");
+        assertThat(TranscriptFilter.clean(" Good morning, how are you?\n")).isEqualTo("Good morning, how are you?");
     }
 
     @Test
     void dropsTypicalHallucinations() {
-        assertThat(TranscriptFilter.clean("Untertitel im Auftrag des ZDF, 2021")).isEmpty();
-        assertThat(TranscriptFilter.clean("Vielen Dank fürs Zuschauen!")).isEmpty();
-        assertThat(TranscriptFilter.clean("[Musik]")).isEmpty();
-        assertThat(TranscriptFilter.clean("(Applaus) *Lachen*")).isEmpty();
+        assertThat(TranscriptFilter.clean("Thanks for watching!")).isEmpty();
+        assertThat(TranscriptFilter.clean("Thank you for watching.")).isEmpty();
+        assertThat(TranscriptFilter.clean("[Music]")).isEmpty();
+        assertThat(TranscriptFilter.clean("(applause) *laughs*")).isEmpty();
         assertThat(TranscriptFilter.clean(" ... ")).isEmpty();
+        assertThat(TranscriptFilter.clean("you")).isEmpty();
     }
 
     @Test
     void keepsSentencesThatOnlyStartLikeShortPhrases() {
-        assertThat(TranscriptFilter.clean("Musik hören wir später.")).isEqualTo("Musik hören wir später.");
-        assertThat(TranscriptFilter.clean("Bis zum nächsten Mal!")).isEqualTo("Bis zum nächsten Mal!");
+        assertThat(TranscriptFilter.clean("Music is my hobby.")).isEqualTo("Music is my hobby.");
+        assertThat(TranscriptFilter.clean("You are great!")).isEqualTo("You are great!");
     }
 
     @Test
     void removesBracketedNoiseInsideSpeech() {
-        assertThat(TranscriptFilter.clean("[Musik] Hallo zusammen")).isEqualTo("Hallo zusammen");
+        assertThat(TranscriptFilter.clean("[Music] Hello everyone")).isEqualTo("Hello everyone");
     }
 }

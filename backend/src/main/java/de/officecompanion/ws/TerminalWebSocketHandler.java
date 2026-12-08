@@ -93,7 +93,7 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
         });
         conversation.setFaceCapture(vision);
         connections.put(session.getId(), new Connection(socket, conversation, vision));
-        log.info("Frontend verbunden (Sitzung {})", session.getId());
+        log.info("Frontend connected (session {})", session.getId());
     }
 
     @Override
@@ -106,7 +106,7 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
         try {
             msg = objectMapper.readValue(message.getPayload(), ClientMessage.class);
         } catch (JsonProcessingException e) {
-            send(c.socket(), new ServerMessage.Error("Ungültige Nachricht"));
+            send(c.socket(), new ServerMessage.Error("Invalid message"));
             return;
         }
 
@@ -148,7 +148,7 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
         try {
             type = BinaryFrameType.fromCode(payload.get());
         } catch (IllegalArgumentException e) {
-            send(c.socket(), new ServerMessage.Error("Unbekannter Binär-Frame"));
+            send(c.socket(), new ServerMessage.Error("Unknown binary frame"));
             return;
         }
         switch (type) {
@@ -174,12 +174,12 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
             c.vision().close();
             c.conversation().close();
         }
-        log.info("Frontend getrennt (Sitzung {}, {})", session.getId(), status);
+        log.info("Frontend disconnected (session {}, {})", session.getId(), status);
     }
 
     @Override
     public void handleTransportError(WebSocketSession session, Throwable exception) {
-        log.warn("Transportfehler in Sitzung {}: {}", session.getId(), exception.getMessage());
+        log.warn("Transport error in session {}: {}", session.getId(), exception.getMessage());
     }
 
     /** Im Admin-Bereich wurden Personen geändert/gelöscht: Gesichter überall neu abgleichen. */
@@ -201,7 +201,7 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
         try {
             session.sendMessage(new TextMessage(objectMapper.writeValueAsString(message)));
         } catch (IOException | IllegalStateException e) {
-            log.warn("Senden an Sitzung {} fehlgeschlagen: {}", session.getId(), e.getMessage());
+            log.warn("Sending to session {} failed: {}", session.getId(), e.getMessage());
         }
     }
 
@@ -215,7 +215,7 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
         try {
             session.sendMessage(new BinaryMessage(frame));
         } catch (IOException | IllegalStateException e) {
-            log.warn("Audio an Sitzung {} fehlgeschlagen: {}", session.getId(), e.getMessage());
+            log.warn("Audio to session {} failed: {}", session.getId(), e.getMessage());
         }
     }
 }

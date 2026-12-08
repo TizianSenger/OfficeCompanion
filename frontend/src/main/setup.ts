@@ -23,7 +23,7 @@ export function runSetup(script: string, home: string, onLine: (line: string) =>
     child.stderr.on('data', forward)
     child.on('error', reject)
     child.on('exit', (code) =>
-      code === 0 ? resolve() : reject(new Error(`Einrichtung fehlgeschlagen (Exit-Code ${code}) – siehe Meldungen oben.`))
+      code === 0 ? resolve() : reject(new Error(`Setup failed (exit code ${code}) – see the messages above.`))
     )
   })
 }

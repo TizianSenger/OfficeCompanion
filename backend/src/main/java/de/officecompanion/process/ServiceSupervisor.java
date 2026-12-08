@@ -58,16 +58,16 @@ public class ServiceSupervisor {
         this.tts = tts;
         this.faces = faces;
         this.events = events;
-        LocalOnlyGuard.requireLocal("Der LLM-Server", props.llm().baseUrl());
-        LocalOnlyGuard.requireLocal("Der STT-Server", props.stt().baseUrl());
-        LocalOnlyGuard.requireLocal("Der Piper-Server", props.tts().piper().baseUrl());
-        LocalOnlyGuard.requireLocal("Der Kokoro-Server", props.tts().kokoro().baseUrl());
+        LocalOnlyGuard.requireLocal("The LLM server", props.llm().baseUrl());
+        LocalOnlyGuard.requireLocal("The STT server", props.stt().baseUrl());
+        LocalOnlyGuard.requireLocal("The Piper server", props.tts().piper().baseUrl());
+        LocalOnlyGuard.requireLocal("The Kokoro server", props.tts().kokoro().baseUrl());
         status.put(LLM, new ServiceStatus(LLM, ServiceStatus.State.STARTING, props.llm().model()));
         status.put(STT, new ServiceStatus(STT, ServiceStatus.State.STARTING, "whisper.cpp"));
         status.put(TTS, new ServiceStatus(TTS, ServiceStatus.State.STARTING, tts.name()));
         status.put(FACE, props.face().enabled()
                 ? new ServiceStatus(FACE, ServiceStatus.State.STARTING, "SCRFD + ArcFace")
-                : new ServiceStatus(FACE, ServiceStatus.State.ERROR, "abgeschaltet (face.enabled)"));
+                : new ServiceStatus(FACE, ServiceStatus.State.ERROR, "disabled (face.enabled)"));
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -100,11 +100,11 @@ public class ServiceSupervisor {
         try {
             String detail = starter.start();
             update(name, ServiceStatus.State.READY, detail);
-            log.info("Dienst {} bereit: {}", name, detail);
+            log.info("Service {} ready: {}", name, detail);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (Exception e) {
-            log.error("Dienst {} nicht verfügbar: {}", name, e.getMessage());
+            log.error("Service {} not available: {}", name, e.getMessage());
             update(name, ServiceStatus.State.ERROR, e.getMessage());
         }
     }
@@ -121,22 +121,22 @@ public class ServiceSupervisor {
     private String startLlm() throws Exception {
         long t0 = System.nanoTime();
         llm.warmUp();
-        return props.llm().model() + " geladen (" + (System.nanoTime() - t0) / 1_000_000 + " ms)";
+        return props.llm().model() + " loaded (" + (System.nanoTime() - t0) / 1_000_000 + " ms)";
     }
 
     private String startStt() throws Exception {
         var stt = props.stt();
         URI health = stt.baseUrl().resolve("/health");
         if (ManagedProcess.isHealthy(http, health)) {
-            return "whisper.cpp läuft bereits";
+            return "whisper.cpp already running";
         }
         if (!stt.manageProcess()) {
-            throw new IllegalStateException("whisper-server ist unter " + stt.baseUrl() + " nicht erreichbar");
+            throw new IllegalStateException("whisper-server not reachable at " + stt.baseUrl());
         }
         Path exe = props.toolsDir().resolve("whisper").resolve("whisper-server.exe");
         Path model = props.modelsDir().resolve("whisper").resolve(stt.modelFile());
         requireFile(exe, "whisper-server");
-        requireFile(model, "Whisper-Modell");
+        requireFile(model, "Whisper model");
         var process = new ManagedProcess("whisper-server", List.of(
                 exe.toString(),
                 "-m", model.toString(),
@@ -159,7 +159,7 @@ public class ServiceSupervisor {
         }
         long t0 = System.nanoTime();
         tts.warmUp();
-        return tts.name() + " (Aufwärmen " + (System.nanoTime() - t0) / 1_000_000 + " ms)";
+        return tts.name() + " (warm-up " + (System.nanoTime() - t0) / 1_000_000 + " ms)";
     }
 
     private void startPiperProcess() throws Exception {
@@ -169,12 +169,12 @@ public class ServiceSupervisor {
             return;
         }
         if (!piper.manageProcess()) {
-            throw new IllegalStateException("Piper ist unter " + piper.baseUrl() + " nicht erreichbar");
+            throw new IllegalStateException("Piper not reachable at " + piper.baseUrl());
         }
         Path python = props.toolsDir().resolve("piper-venv").resolve("Scripts").resolve("python.exe");
         Path voice = props.modelsDir().resolve("piper").resolve(piper.voice() + ".onnx");
-        requireFile(python, "Piper (Python-Umgebung)");
-        requireFile(voice, "Piper-Stimme");
+        requireFile(python, "Piper (Python environment)");
+        requireFile(voice, "Piper voice");
         var process = new ManagedProcess("piper", List.of(
                 python.toString(), "-m", "piper.http_server",
                 "--host", piper.baseUrl().getHost(),
@@ -202,7 +202,7 @@ public class ServiceSupervisor {
                 .filter(p -> p.pid() != self)
                 .filter(p -> p.info().command().map(c -> Path.of(c).toAbsolutePath().startsWith(tools)).orElse(false))
                 .forEach(p -> {
-                    log.info("Beende übrig gebliebenen Prozess {} ({})", p.pid(), p.info().command().orElse("?"));
+                    log.info("Stopping leftover process {} ({})", p.pid(), p.info().command().orElse("?"));
                     p.destroyForcibly();
                     p.onExit().completeOnTimeout(p, 3, java.util.concurrent.TimeUnit.SECONDS).join();
                 });
@@ -210,7 +210,7 @@ public class ServiceSupervisor {
 
     private static void requireFile(Path file, String what) {
         if (!Files.isRegularFile(file)) {
-            throw new IllegalStateException(what + " fehlt: " + file + " – bitte start.bat ausführen, das lädt es herunter.");
+            throw new IllegalStateException(what + " missing: " + file + " – please run start.bat, it downloads it.");
         }
     }
 

@@ -44,7 +44,7 @@ public class AdminAuth {
 
     public synchronized String setup(String pin) {
         if (pinSet()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Die PIN ist bereits gesetzt.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The PIN has already been set.");
         }
         validate(pin);
         repo.setSetting(PIN_KEY, hash(pin));
@@ -54,16 +54,16 @@ public class AdminAuth {
     public synchronized String login(String pin) {
         long now = System.currentTimeMillis();
         if (now < lockedUntil) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Zu viele Versuche – bitte kurz warten.");
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts – please wait a moment.");
         }
         String stored = repo.setting(PIN_KEY)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "Noch keine PIN gesetzt."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "No PIN has been set yet."));
         if (pin == null || !verify(pin, stored)) {
             if (++failures >= MAX_FAILURES) {
                 failures = 0;
                 lockedUntil = now + LOCKOUT.toMillis();
             }
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Falsche PIN.");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong PIN.");
         }
         failures = 0;
         return newSession();
@@ -79,7 +79,7 @@ public class AdminAuth {
         long now = System.currentTimeMillis();
         sessions.values().removeIf(exp -> exp < now);
         if (token == null || sessions.computeIfPresent(token, (k, v) -> now + SESSION.toMillis()) == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Bitte mit der Admin-PIN anmelden.");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in with the admin PIN.");
         }
     }
 
@@ -99,7 +99,7 @@ public class AdminAuth {
 
     private static void validate(String pin) {
         if (pin == null || !pin.matches("\\d{4,12}")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Die PIN muss aus 4 bis 12 Ziffern bestehen.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The PIN must consist of 4 to 12 digits.");
         }
     }
 

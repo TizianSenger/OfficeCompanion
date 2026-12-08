@@ -75,7 +75,12 @@ public sealed interface ServerMessage {
     record Faces(List<FaceBox> faces, long ms) implements ServerMessage {
     }
 
-    record FaceBox(float x, float y, float w, float h, String label, boolean known) {
+    /**
+     * Ein Gesicht: Box und 5 Landmarken (Augen, Nase, Mundwinkel als x0, y0, x1, y1 …), relativ 0..1;
+     * {@code track} bleibt für dasselbe Gesicht über die Bilder gleich (für weiche Bewegung im Frontend).
+     */
+    record FaceBox(int track, float x, float y, float w, float h, float[] landmarks, float score, String label,
+                   boolean known, float similarity) {
     }
 
     /** Steht jemand vor dem Terminal? (Nur der aktuelle Zustand, keine Historie.) */

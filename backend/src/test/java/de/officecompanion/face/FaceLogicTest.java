@@ -67,27 +67,31 @@ class FaceLogicTest {
     }
 
     @Test
-    void presenceNeedsConsecutiveFramesAndTimeoutToLeave() {
-        var presence = new PresenceTracker(2, 6 * SECOND);
+    void presenceNeedsOneSecondInViewAndTimeoutToLeave() {
+        var presence = new PresenceTracker(SECOND, 6 * SECOND);
         var events = new ArrayList<PresenceTracker.Event>();
         long t = 0;
-        events.add(presence.update(Identity.GUEST, t));                     // 1. Bild: noch nicht
-        events.add(presence.update(null, t += SECOND / 2));                 // vorbeigelaufen
-        events.add(presence.update(Identity.GUEST, t += SECOND / 2));
-        events.add(presence.update(Identity.GUEST, t += SECOND / 2));       // 2 in Folge: angekommen
-        events.add(presence.update(null, t += SECOND));                     // kurz weggedreht
-        events.add(presence.update(Identity.GUEST, t += SECOND));           // wieder da: kein neues Ereignis
+        long step = SECOND / 10; // 10 Bilder pro Sekunde
+        events.add(presence.update(Identity.GUEST, t));                 // erstes Bild
+        events.add(presence.update(Identity.GUEST, t += step * 3));     // 0,3 s: noch nicht
+        events.add(presence.update(null, t += SECOND));                 // weg (vorbeigelaufen)
+        events.add(presence.update(Identity.GUEST, t += step));         // neu ins Bild
+        events.add(presence.update(Identity.GUEST, t += step * 5));     // 0,5 s
+        events.add(presence.update(null, t += step * 2));               // kurz weggedreht (Toleranz)
+        events.add(presence.update(Identity.GUEST, t += step * 2));     // 0,9 s
+        events.add(presence.update(Identity.GUEST, t += step * 2));     // 1,1 s: angekommen
+        events.add(presence.update(null, t += SECOND));
+        events.add(presence.update(Identity.GUEST, t += SECOND));       // wieder da: kein neues Ereignis
         events.add(presence.update(null, t += 3 * SECOND));
-        events.add(presence.update(null, t += 4 * SECOND));                 // > 6 s ohne Gesicht: gegangen
+        events.add(presence.update(null, t += 4 * SECOND));             // > 6 s ohne Gesicht: gegangen
 
         assertThat(events).filteredOn(e -> e != null).hasSize(2);
-        assertThat(events.get(3)).isInstanceOf(PresenceTracker.Event.Arrived.class);
-        assertThat(events.get(7)).isInstanceOf(PresenceTracker.Event.Left.class);
+        assertThat(events.get(7)).isInstanceOf(PresenceTracker.Event.Arrived.class);
+        assertThat(events.get(11)).isInstanceOf(PresenceTracker.Event.Left.class);
     }
-
     @Test
     void similarityChangesOfSamePersonAreNoIdentityChange() {
-        var presence = new PresenceTracker(1, 6 * SECOND);
+        var presence = new PresenceTracker(0, 6 * SECOND);
         var anna1 = new Identity(true, 7L, "Anna", 0.61f);
         var anna2 = new Identity(true, 7L, "Anna", 0.58f);
         assertThat(presence.update(anna1, 0)).isInstanceOf(PresenceTracker.Event.Arrived.class);

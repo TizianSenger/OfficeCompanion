@@ -110,7 +110,7 @@ public final class ScrfdDetector implements AutoCloseable {
         if (value instanceof float[] a) {
             return a;
         }
-        throw new IllegalStateException("Unerwartete SCRFD-Ausgabe: " + value.getClass());
+        throw new IllegalStateException("Unexpected SCRFD output: " + value.getClass());
     }
 
     private List<DetectedFace> nms(List<DetectedFace> faces) {

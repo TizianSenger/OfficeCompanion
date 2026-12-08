@@ -13,7 +13,7 @@ public record RgbImage(int width, int height, int[] pixels) {
     public static RgbImage decodeJpeg(byte[] jpeg) throws IOException {
         BufferedImage img = ImageIO.read(new ByteArrayInputStream(jpeg));
         if (img == null) {
-            throw new IOException("Bild konnte nicht gelesen werden");
+            throw new IOException("Could not read image");
         }
         return of(img);
     }

@@ -53,7 +53,7 @@ export class AudioPlayer {
         const buffer = await this.ctx.decodeAudioData(wav)
         if (turnId === this.turnId && turnId > this.cancelledUpTo) this.play(buffer)
       } catch (e) {
-        console.warn('Audio konnte nicht dekodiert werden', e)
+        console.warn('Could not decode audio', e)
       } finally {
         this.pendingDecodes--
         this.checkDrained()

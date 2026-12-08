@@ -6,6 +6,8 @@
 #      und Piper. Nach Änderungen in den Einstellungen wiederholt die App das.
 param([switch]$SkipSetup)
 . (Join-Path $PSScriptRoot 'lib.ps1')
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
+Initialize-Proxy
 
 $root = Split-Path -Parent $PSScriptRoot
 $runtime = Join-Path $root 'runtime'
@@ -85,20 +87,20 @@ function Get-NewestWrite([string[]]$paths) {
     return $newest
 }
 
-Write-Step 'Frontend: Abhängigkeiten'
+Write-Step 'Frontend: dependencies'
 $lockStamp = Join-Path $frontendDir 'node_modules\.package-lock.json'
 if (-not (Test-Path $lockStamp) -or (Get-Item (Join-Path $frontendDir 'package.json')).LastWriteTimeUtc -gt (Get-Item $lockStamp).LastWriteTimeUtc) {
     Push-Location $frontendDir
     try {
         cmd /c 'npm install --no-audit --no-fund 2>&1' | Write-Host
-        if ($LASTEXITCODE -ne 0) { throw 'npm install fehlgeschlagen.' }
+        if ($LASTEXITCODE -ne 0) { throw 'npm install failed. Behind a proxy: see README, section "Proxy".' }
     } finally { Pop-Location }
-    Write-Ok 'installiert'
+    Write-Ok 'installed'
 } else {
-    Write-Ok 'aktuell'
+    Write-Ok 'up to date'
 }
 
-Write-Step 'Backend bauen'
+Write-Step 'Building backend'
 [xml]$pom = Get-Content (Join-Path $backendDir 'pom.xml')
 $jar = Join-Path $backendDir "target\officecompanion-backend-$($pom.project.version).jar"
 $srcNewest = Get-NewestWrite @((Join-Path $backendDir 'src\main'), (Join-Path $backendDir 'pom.xml'))
@@ -106,37 +108,37 @@ if (-not (Test-Path $jar) -or $srcNewest -gt (Get-Item $jar).LastWriteTimeUtc) {
     Push-Location $backendDir
     try {
         cmd /c "`"$backendDir\mvnw.cmd`" -q -B -ntp -DskipTests package 2>&1" | Write-Host
-        if ($LASTEXITCODE -ne 0) { throw 'Backend-Build fehlgeschlagen (mvnw package).' }
+        if ($LASTEXITCODE -ne 0) { throw 'Backend build failed (mvnw package).' }
     } finally { Pop-Location }
-    Write-Ok "gebaut: $(Split-Path $jar -Leaf)"
+    Write-Ok "built: $(Split-Path $jar -Leaf)"
 } else {
-    Write-Ok 'aktuell'
+    Write-Ok 'up to date'
 }
 
-Write-Step 'Frontend bauen'
+Write-Step 'Building frontend'
 $outIndex = Join-Path $frontendDir 'out\renderer\index.html'
 $feNewest = Get-NewestWrite @((Join-Path $frontendDir 'src'), (Join-Path $frontendDir 'electron.vite.config.ts'), (Join-Path $frontendDir 'package.json'))
 if (-not (Test-Path $outIndex) -or $feNewest -gt (Get-Item $outIndex).LastWriteTimeUtc) {
     Push-Location $frontendDir
     try {
         cmd /c 'npm run build 2>&1' | Write-Host
-        if ($LASTEXITCODE -ne 0) { throw 'Frontend-Build fehlgeschlagen (npm run build).' }
+        if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed (npm run build).' }
     } finally { Pop-Location }
-    Write-Ok 'gebaut'
+    Write-Ok 'built'
 } else {
-    Write-Ok 'aktuell'
+    Write-Ok 'up to date'
 }
 
 # ---- 3. Starten (die App führt die Einrichtung im Fenster aus) ------------------------------------
 & (Join-Path $PSScriptRoot 'stop.ps1') -HomeDir $runtime
 $env:OC_RUN_SETUP = if ($SkipSetup) { '0' } else { '1' }
-Write-Step 'Starte OfficeCompanion'
+Write-Step 'Starting OfficeCompanion'
 $electron = Join-Path $frontendDir 'node_modules\electron\dist\electron.exe'
-if (-not (Test-Path $electron)) { throw "Electron fehlt ($electron) - npm install im Ordner frontend ausführen." }
+if (-not (Test-Path $electron)) { throw "Electron is missing ($electron) - run npm install in the frontend folder." }
 $env:OC_HOME = $runtime
 $env:OC_BACKEND_JAR = $jar
 $env:OC_JAVA = $javaExe
 # VS-Code-Terminals setzen ELECTRON_RUN_AS_NODE – dann öffnet electron.exe kein Fenster.
 Remove-Item Env:\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
 Start-Process -FilePath $electron -ArgumentList '.' -WorkingDirectory $frontendDir | Out-Null
-Write-Ok 'Die App startet in ihrem eigenen Fenster. Dieses Fenster kann geschlossen werden.'
+Write-Ok 'The app starts in its own window. You can close this window.'

@@ -11,7 +11,11 @@
 #
 # Braucht auf DIESEM Rechner: JDK 21 (mit jlink), Node.js; Inno Setup 6 wird bei Bedarf installiert.
 # Aufruf über create-installer.bat. -RunTests: Backend-Tests vor dem Bauen ausführen.
-param([switch]$RunTests)
+# -NoBundle: schlankes Setup ohne Modelle (die App lädt sie dann beim ersten Start).
+#
+# Standard: Das Setup bringt Spracherkennung, Sprachausgabe und Gesichtsmodelle mit. Sie werden einmalig nach
+# deployment\cache\bundle geladen (bleibt zwischen Builds erhalten) – mit scripts\setup.ps1 -Bundle.
+param([switch]$RunTests, [switch]$NoBundle)
 . (Join-Path (Split-Path -Parent $PSScriptRoot) 'scripts\lib.ps1')
 
 $deploy = $PSScriptRoot
@@ -151,6 +155,18 @@ $zip = Join-Path $dist "OfficeCompanion-$version-win-x64.zip"
 if ($LASTEXITCODE -ne 0) { throw 'ZIP erstellen fehlgeschlagen.' }
 Write-Ok "$zip ($(Format-Size (Get-Item $zip).Length))"
 
+# ---- 6a. Bundle: Werkzeuge und Modelle fürs Setup ---------------------------------------------------
+$bundleArg = @()
+if (-not $NoBundle) {
+    Write-Step '6a/6 Tools and models for the setup (cached in deployment\cache\bundle)'
+    $bundleHome = Join-Path $deploy 'cache\bundle'
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts\setup.ps1') -HomeDir $bundleHome -Bundle | Write-Host
+    if ($LASTEXITCODE -ne 0) { throw 'Filling the bundle failed (scripts\setup.ps1 -Bundle).' }
+    $bundleSize = (Get-ChildItem (Join-Path $bundleHome 'tools'), (Join-Path $bundleHome 'models') -Recurse -File | Measure-Object Length -Sum).Sum
+    Write-Ok "Bundle: $(Format-Size $bundleSize)"
+    $bundleArg = @("/DBundleDir=$bundleHome")
+}
+
 # ---- 6. Setup ---------------------------------------------------------------------------------------
 Write-Step '6/6 Setup-Assistent (Inno Setup)'
 function Find-Iscc {
@@ -171,13 +187,15 @@ if (-not $iscc) {
     $iscc = Find-Iscc
     if (-not $iscc) { throw 'ISCC.exe nach der Installation nicht gefunden - INNO_ISCC setzen.' }
 }
-& $iscc /Q "/DAppVersion=$version" "/DAppDir=$out" "/DOutputDir=$dist" "/DIconFile=$icon" (Join-Path $deploy 'installer\officecompanion.iss')
+& $iscc /Q "/DAppVersion=$version" "/DAppDir=$out" "/DOutputDir=$dist" "/DIconFile=$icon" @bundleArg (Join-Path $deploy 'installer\officecompanion.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup konnte das Setup nicht bauen.' }
 $setup = Join-Path $dist "OfficeCompanion-Setup-$version.exe"
-Write-Ok "$setup ($(Format-Size (Get-Item $setup).Length))"
+$setupFiles = @(Get-ChildItem $dist -Filter "OfficeCompanion-Setup-$version*")
+Write-Ok "$($setupFiles.Count) setup file(s), $(Format-Size ($setupFiles | Measure-Object Length -Sum).Sum)"
 
 Write-Host ''
 Write-Host 'Fertig:' -ForegroundColor Green
 Write-Host "  $setup   - Setup-Assistent (ohne Administratorrechte)" -ForegroundColor Green
 Write-Host "  $zip   - entpacken und OfficeCompanion.exe starten" -ForegroundColor Green
-Write-Host '  Beim ersten Start lädt die App whisper.cpp, Piper und die Modelle (einige GB).' -ForegroundColor Green
+if ($NoBundle) { Write-Host '  Beim ersten Start lädt die App whisper.cpp, Piper und die Modelle (einige GB).' -ForegroundColor Green }
+else { Write-Host '  Spracherkennung, Sprachausgabe und Gesichtsmodelle sind im Setup enthalten (alle Setup-Dateien zusammen weitergeben).' -ForegroundColor Green }

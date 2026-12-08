@@ -70,11 +70,11 @@ export class BackendProcess {
 
     const deadline = Date.now() + timeoutMs
     while (Date.now() < deadline) {
-      if (exited !== null) throw new Error(`Backend hat sich beendet (Exit-Code ${exited}). Log: ${join(logDir, 'backend.log')}`)
+      if (exited !== null) throw new Error(`The backend exited (exit code ${exited}). Log: ${join(logDir, 'backend.log')}`)
       if (await isBackendUp()) return
       await new Promise((r) => setTimeout(r, 300))
     }
-    throw new Error('Backend war nach 90 s nicht erreichbar.')
+    throw new Error('The backend was not reachable after 90 s.')
   }
 
   /** Bittet das Backend, sich zu beenden; notfalls wird der ganze Prozessbaum beendet. */

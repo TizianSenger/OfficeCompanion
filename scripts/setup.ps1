@@ -1,22 +1,29 @@
 ﻿# Prüft alles, was OfficeCompanion zur Laufzeit braucht, und lädt Fehlendes herunter:
 #
 #   tools\whisper\        whisper.cpp-Server (CUDA-Build bei NVIDIA-GPU, sonst CPU)
+#   tools\whisper-cpu\    CPU-Build als Rückfall (nur im Installer enthalten)
 #   tools\uv\, tools\python\, tools\piper-venv\   Piper-TTS (eigene Python-Umgebung über uv)
 #   models\whisper\       Whisper-Modell (Standard: large-v3-turbo)
-#   models\piper\         Piper-Stimme (Standard: de_DE-thorsten-high)
-#   Ollama + Modelle      LLM (Standard: qwen3.6:35b-a3b) und Embedding-Modell (bge-m3)
+#   models\piper\         Piper-Stimme (Standard: en_US-lessac-high)
+#   models\face\          Gesichtsmodelle SCRFD + ArcFace
+#   Ollama                wird nur geprüft (und installiert, falls es fehlt) – Sprachmodelle werden NIE geladen
 #   config.json           Konfiguration (wird beim ersten Mal aus config\default-config.json angelegt)
 #
-# Ist alles da, ist das Skript in wenigen Sekunden durch. Es wird von start.bat (Entwicklung)
-# und von der installierten App bei jedem Start aufgerufen.
+# Ist alles da (z. B. weil der Installer es mitgebracht hat), ist das Skript in Sekunden durch.
+# Es wird von start.bat (Entwicklung) und von der installierten App bei jedem Start aufgerufen.
+# Downloads gehen über den Proxy aus HTTPS_PROXY oder den Windows-Einstellungen (mit Windows-Anmeldung).
+#
+# Ausgaben sind Englisch (die App zeigt sie im Startbildschirm an).
 param(
     # Datenordner. Standard: <repo>\runtime
     [string]$HomeDir = '',
     # Wird von der installierten App übergeben (keine Entwicklungs-Schritte).
-    [switch]$NoBuild
+    [switch]$NoBuild,
+    # Für deployment\build.ps1: Bundle für den Installer füllen (CUDA-Build + CPU-Rückfall, kein Selbsttest,
+    # kein Ollama).
+    [switch]$Bundle
 )
 . (Join-Path $PSScriptRoot 'lib.ps1')
-# Umlaute korrekt ausgeben (auch wenn die App die Ausgabe mitliest)
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -30,54 +37,71 @@ New-Item -ItemType Directory -Force $HomeDir, $tools, $models, $downloads | Out-
 $PiperVersion = '1.9.0'
 $PythonVersion = '3.12'
 
-Write-Host "OfficeCompanion - Einrichtung (Datenordner: $HomeDir)"
+Write-Host "OfficeCompanion setup (data folder: $HomeDir)"
+Initialize-Proxy
 
-# ---- Konfiguration ---------------------------------------------------------------------------
-Write-Step 'Konfiguration'
+# ---- Configuration -------------------------------------------------------------------------------
+Write-Step 'Configuration'
 $defaultsFile = Join-Path $root 'config\default-config.json'
 $configFile = Join-Path $HomeDir 'config.json'
 $defaults = Get-Content $defaultsFile -Raw -Encoding UTF8 | ConvertFrom-Json
 $firstRun = -not (Test-Path $configFile)
-if ($firstRun) {
-    Copy-Item $defaultsFile $configFile
-    Write-Ok "config.json angelegt: $configFile"
+if ($Bundle) {
+    $config = $defaults   # das Bundle enthält immer die Standardmodelle
 } else {
-    Write-Ok "config.json vorhanden"
+    if ($firstRun) {
+        Copy-Item $defaultsFile $configFile
+        Write-Ok "config.json created: $configFile"
+    } else {
+        Write-Ok 'config.json present'
+    }
+    $config = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
 }
-$config = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
 
 function Save-Config {
     $json = $config | ConvertTo-Json -Depth 10
     [IO.File]::WriteAllText($configFile, $json, (New-Object Text.UTF8Encoding($false)))
 }
 
-# ---- Visual C++ Laufzeit (für whisper.cpp) ---------------------------------------------------
-Write-Step 'Visual C++ Laufzeitbibliotheken'
-$sys = Join-Path $env:SystemRoot 'System32'
-if ((Test-Path (Join-Path $sys 'vcruntime140.dll')) -and (Test-Path (Join-Path $sys 'msvcp140.dll')) -and
-        (Test-Path (Join-Path $sys 'vcruntime140_1.dll'))) {
-    Write-Ok 'vorhanden'
-} else {
-    $vc = Join-Path $downloads 'vc_redist.x64.exe'
-    Save-CheckedDownload -Url 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -File $vc -What 'Visual C++ Redistributable'
-    Write-Info 'Installiere (Windows fragt nach Administratorrechten) ...'
-    $p = Start-Process $vc -ArgumentList '/install', '/quiet', '/norestart' -Verb RunAs -Wait -PassThru
-    if ($p.ExitCode -notin 0, 1638, 3010) { throw "Visual C++ Redistributable: Installation fehlgeschlagen (Exit-Code $($p.ExitCode))." }
-    Write-Ok 'installiert'
+# ---- Visual C++ runtime (for whisper.cpp) --------------------------------------------------------
+if (-not $Bundle) {
+    Write-Step 'Visual C++ runtime'
+    $sys = Join-Path $env:SystemRoot 'System32'
+    if ((Test-Path (Join-Path $sys 'vcruntime140.dll')) -and (Test-Path (Join-Path $sys 'msvcp140.dll')) -and
+            (Test-Path (Join-Path $sys 'vcruntime140_1.dll'))) {
+        Write-Ok 'present'
+    } else {
+        $vc = Join-Path $downloads 'vc_redist.x64.exe'
+        Save-CheckedDownload -Url 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -File $vc -What 'Visual C++ Redistributable'
+        Write-Info 'Installing (Windows asks for administrator rights) ...'
+        $p = Start-Process $vc -ArgumentList '/install', '/quiet', '/norestart' -Verb RunAs -Wait -PassThru
+        if ($p.ExitCode -notin 0, 1638, 3010) { throw "Visual C++ Redistributable: installation failed (exit code $($p.ExitCode))." }
+        Write-Ok 'installed'
+    }
 }
 
-# ---- whisper.cpp ------------------------------------------------------------------------------
-Write-Step 'Spracherkennung: whisper.cpp'
+# ---- whisper.cpp ---------------------------------------------------------------------------------
+Write-Step 'Speech recognition: whisper.cpp'
 $whisperDir = Join-Path $tools 'whisper'
+$whisperCpuDir = Join-Path $tools 'whisper-cpu'
 $whisperExe = Join-Path $whisperDir 'whisper-server.exe'
 $variantFile = Join-Path $whisperDir '.variant'
 $wantedVariant = "$(Get-Setting $config $defaults 'setup.whisper-variant')"
+if ($Bundle) { $wantedVariant = 'cuda' }
 if ($wantedVariant -notin 'cuda', 'cpu') { $wantedVariant = if (Test-NvidiaGpu) { 'cuda' } else { 'cpu' } }
 $haveVariant = if (Test-Path $variantFile) { (Get-Content $variantFile -Raw).Trim() } else { '' }
 # Fiel der CUDA-Build beim Selbsttest durch, bleibt es bei CPU (Marker .cuda-failed).
 if ($wantedVariant -eq 'cuda' -and (Test-Path (Join-Path $whisperDir '.cuda-failed'))) { $wantedVariant = 'cpu' }
 
-function Install-Whisper([string]$variant) {
+# Lädt einen whisper.cpp-Build nach $target (oder kopiert den mitgelieferten CPU-Build).
+function Install-Whisper([string]$variant, [string]$target) {
+    if ($variant -eq 'cpu' -and $target -eq $whisperDir -and (Test-Path (Join-Path $whisperCpuDir 'whisper-server.exe'))) {
+        if (Test-Path $whisperDir) { Remove-Item $whisperDir -Recurse -Force }
+        Copy-Item $whisperCpuDir $whisperDir -Recurse
+        Set-Content (Join-Path $whisperDir '.variant') 'cpu' -Encoding ASCII
+        Write-Ok 'whisper.cpp (cpu) installed from the bundled copy'
+        return
+    }
     $pattern = if ($variant -eq 'cuda') {
         '^whisper-(bin-win-cuda-12\.4\.0-x64|cublas-12\.4\.0-bin-x64)\.zip$'
     } else {
@@ -90,37 +114,40 @@ function Install-Whisper([string]$variant) {
     $tmp = Join-Path $downloads 'whisper-extract'
     Expand-ZipTo $zip $tmp
     $server = Get-ChildItem $tmp -Recurse -Filter 'whisper-server.exe' | Select-Object -First 1
-    if (-not $server) { throw "whisper-server.exe nicht im Archiv $($asset.Name) gefunden." }
-    if (Test-Path $whisperDir) { Remove-Item $whisperDir -Recurse -Force }
-    New-Item -ItemType Directory -Force $whisperDir | Out-Null
-    Copy-Item (Join-Path $server.DirectoryName '*') $whisperDir -Recurse -Force
+    if (-not $server) { throw "whisper-server.exe not found in $($asset.Name)." }
+    if (Test-Path $target) { Remove-Item $target -Recurse -Force }
+    New-Item -ItemType Directory -Force $target | Out-Null
+    Copy-Item (Join-Path $server.DirectoryName '*') $target -Recurse -Force
     Remove-Item $tmp -Recurse -Force
-    Set-Content $variantFile $variant -Encoding ASCII
+    Set-Content (Join-Path $target '.variant') $variant -Encoding ASCII
     Remove-Item $zip -Force   # Archiv wird nicht mehr gebraucht (der CUDA-Build ist ~700 MB)
-    Write-Ok "whisper.cpp $($asset.Tag) ($variant) installiert"
+    Write-Ok "whisper.cpp $($asset.Tag) ($variant) installed"
 }
 
 if ((Test-Path $whisperExe) -and $haveVariant -eq $wantedVariant) {
-    Write-Ok "whisper-server vorhanden ($haveVariant)"
+    Write-Ok "whisper-server present ($haveVariant)"
 } else {
-    Install-Whisper $wantedVariant
+    Install-Whisper $wantedVariant $whisperDir
+}
+if ($Bundle -and -not (Test-Path (Join-Path $whisperCpuDir 'whisper-server.exe'))) {
+    Install-Whisper 'cpu' $whisperCpuDir   # Rückfall, falls CUDA auf dem Zielrechner nicht läuft
 }
 
-# ---- Whisper-Modell ---------------------------------------------------------------------------
+# ---- Whisper model -------------------------------------------------------------------------------
 $whisperModel = "$(Get-Setting $config $defaults 'stt.model-file')"
 $whisperModelFile = Join-Path $models "whisper\$whisperModel"
 if (Test-Path $whisperModelFile) {
-    Write-Ok "Whisper-Modell $whisperModel vorhanden"
+    Write-Ok "Whisper model $whisperModel present"
 } else {
     $file = Get-HfFile 'ggerganov/whisper.cpp' $whisperModel
-    Save-CheckedDownload -Url $file.Url -File $whisperModelFile -Sha256 $file.Sha256 -Size $file.Size -What "Whisper-Modell $whisperModel"
+    Save-CheckedDownload -Url $file.Url -File $whisperModelFile -Sha256 $file.Sha256 -Size $file.Size -What "Whisper model $whisperModel"
 }
 
 # Selbsttest: Läuft der Build auf dieser GPU? (Bei neuen GPUs wie der RTX 50er-Serie muss CUDA die
 # Kernel beim ersten Mal übersetzen; schlägt das fehl, wird auf den CPU-Build gewechselt.)
 $testedFile = Join-Path $whisperDir '.selftest-ok'
-if (-not (Test-Path $testedFile)) {
-    Write-Info 'Selbsttest der Spracherkennung (beim ersten Mal kann das eine Minute dauern) ...'
+if (-not $Bundle -and -not (Test-Path $testedFile)) {
+    Write-Info 'Testing speech recognition (the first time this can take a minute) ...'
     $wav = Join-Path $downloads 'selftest.wav'
     $samples = 16000
     $bytes = New-Object byte[] (44 + $samples * 2)
@@ -130,34 +157,53 @@ if (-not (Test-Path $testedFile)) {
     $w.Write([Text.Encoding]::ASCII.GetBytes('data')); $w.Write([int]($samples * 2)); $w.Flush()
     [IO.File]::WriteAllBytes($wav, $bytes)
     $cli = Join-Path $whisperDir 'whisper-cli.exe'
-    $p = Start-Process $cli -ArgumentList '-m', "`"$whisperModelFile`"", '-f', "`"$wav`"", '-l', 'de', '-np' `
+    $p = Start-Process $cli -ArgumentList '-m', "`"$whisperModelFile`"", '-f', "`"$wav`"", '-l', 'en', '-np' `
         -NoNewWindow -Wait -PassThru -RedirectStandardOutput (Join-Path $downloads 'selftest.out') -RedirectStandardError (Join-Path $downloads 'selftest.err')
     if ($p.ExitCode -eq 0) {
         Set-Content $testedFile 'ok' -Encoding ASCII
-        Write-Ok 'Spracherkennung funktioniert'
+        Write-Ok 'Speech recognition works'
     } elseif ((Get-Content $variantFile -Raw).Trim() -eq 'cuda') {
-        Write-Warn2 "CUDA-Build läuft auf dieser GPU nicht (Exit-Code $($p.ExitCode)) - wechsle auf den CPU-Build."
+        Write-Warn2 "The CUDA build does not run on this GPU (exit code $($p.ExitCode)) - switching to the CPU build."
         Get-Content (Join-Path $downloads 'selftest.err') -Tail 5 | ForEach-Object { Write-Info $_ }
-        Install-Whisper 'cpu'
+        Install-Whisper 'cpu' $whisperDir
         Set-Content (Join-Path $whisperDir '.cuda-failed') 'x' -Encoding ASCII
         Set-Content $testedFile 'ok' -Encoding ASCII
     } else {
         Get-Content (Join-Path $downloads 'selftest.err') -Tail 10 | ForEach-Object { Write-Info $_ }
-        throw "whisper.cpp startet nicht (Exit-Code $($p.ExitCode))."
+        throw "whisper.cpp does not start (exit code $($p.ExitCode))."
     }
     Remove-Item $wav, (Join-Path $downloads 'selftest.out'), (Join-Path $downloads 'selftest.err') -ErrorAction SilentlyContinue
 }
 
-# ---- Piper (Sprachausgabe) --------------------------------------------------------------------
-Write-Step 'Sprachausgabe: Piper'
+# ---- Piper (speech output) -----------------------------------------------------------------------
+Write-Step 'Speech output: Piper'
 $uvDir = Join-Path $tools 'uv'
 $uv = Join-Path $uvDir 'uv.exe'
 $venv = Join-Path $tools 'piper-venv'
 $venvPython = Join-Path $venv 'Scripts\python.exe'
 $piperMarker = Join-Path $venv '.piper-version'
+$pythonHome = Join-Path $tools 'python'
+
+# Die Python-Umgebung verweist absolut auf ihr Python (pyvenv.cfg). Kommt sie aus dem Installer, liegt
+# Python an einem anderen Ort als beim Bauen – dann den Verweis korrigieren.
+$pyvenvCfg = Join-Path $venv 'pyvenv.cfg'
+if (Test-Path $pyvenvCfg) {
+    $cfgText = Get-Content $pyvenvCfg -Raw
+    $homeLine = [regex]::Match($cfgText, '(?m)^home\s*=\s*(.+)$')
+    if ($homeLine.Success -and -not (Test-Path (Join-Path $homeLine.Groups[1].Value.Trim() 'python.exe'))) {
+        $python = Get-ChildItem $pythonHome -Recurse -Filter 'python.exe' -ErrorAction SilentlyContinue |
+            Where-Object { $_.DirectoryName -notmatch 'Scripts|Lib' } | Select-Object -First 1
+        if ($python) {
+            $cfgText = [regex]::Replace($cfgText, '(?m)^home\s*=.*$', "home = $($python.DirectoryName)")
+            [IO.File]::WriteAllText($pyvenvCfg, $cfgText, (New-Object Text.UTF8Encoding($false)))
+            Write-Ok 'Python environment linked to this folder'
+        }
+    }
+}
+
 $piperOk = (Test-Path $venvPython) -and (Test-Path $piperMarker) -and ((Get-Content $piperMarker -Raw).Trim() -eq $PiperVersion)
 if ($piperOk) {
-    Write-Ok "Piper $PiperVersion vorhanden"
+    Write-Ok "Piper $PiperVersion present"
 } else {
     if (-not (Test-Path $uv)) {
         $asset = Get-GitHubAsset 'astral-sh/uv' '^uv-x86_64-pc-windows-msvc\.zip$'
@@ -167,37 +213,37 @@ if ($piperOk) {
         Remove-Item $zip -Force
     }
     # uv holt ein eigenes Python in tools\python – das System-Python bleibt unberührt.
-    $env:UV_PYTHON_INSTALL_DIR = Join-Path $tools 'python'
+    $env:UV_PYTHON_INSTALL_DIR = $pythonHome
     $env:UV_CACHE_DIR = Join-Path $tools 'uv-cache'
     $env:UV_PYTHON_PREFERENCE = 'only-managed'
     if (Test-Path $venv) { Remove-Item $venv -Recurse -Force }
-    Write-Info "Lege Python-Umgebung an (Python $PythonVersion) ..."
+    Write-Info "Creating Python environment (Python $PythonVersion) ..."
     & $uv venv $venv --python $PythonVersion --quiet
-    if ($LASTEXITCODE -ne 0) { throw 'uv venv fehlgeschlagen.' }
-    Write-Info "Installiere piper-tts $PiperVersion ..."
+    if ($LASTEXITCODE -ne 0) { throw 'uv venv failed.' }
+    Write-Info "Installing piper-tts $PiperVersion ..."
     & $uv pip install --python $venvPython --quiet "piper-tts[http]==$PiperVersion"
-    if ($LASTEXITCODE -ne 0) { throw 'Installation von piper-tts fehlgeschlagen.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Installing piper-tts failed.' }
     Set-Content $piperMarker $PiperVersion -Encoding ASCII
     Remove-Item (Join-Path $tools 'uv-cache') -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Ok "Piper $PiperVersion installiert"
+    Write-Ok "Piper $PiperVersion installed"
 }
 
 $voice = "$(Get-Setting $config $defaults 'tts.piper.voice')"
 $voiceFile = Join-Path $models "piper\$voice.onnx"
 if ((Test-Path $voiceFile) -and (Test-Path "$voiceFile.json")) {
-    Write-Ok "Stimme $voice vorhanden"
+    Write-Ok "Voice $voice present"
 } else {
-    # Name wie de_DE-thorsten-high  ->  de/de_DE/thorsten/high/de_DE-thorsten-high.onnx
-    if ($voice -notmatch '^(([a-z]{2,3})_[A-Z]{2})-(.+)-(x_low|low|medium|high)$') { throw "Ungültiger Stimmenname: $voice" }
+    # Name wie en_US-lessac-high  ->  en/en_US/lessac/high/en_US-lessac-high.onnx
+    if ($voice -notmatch '^(([a-z]{2,3})_[A-Z]{2})-(.+)-(x_low|low|medium|high)$') { throw "Invalid voice name: $voice" }
     $voicePath = "$($Matches[2])/$($Matches[1])/$($Matches[3])/$($Matches[4])/$voice"
     $onnx = Get-HfFile 'rhasspy/piper-voices' "$voicePath.onnx"
     $json = Get-HfFile 'rhasspy/piper-voices' "$voicePath.onnx.json"
-    Save-CheckedDownload -Url $onnx.Url -File $voiceFile -Sha256 $onnx.Sha256 -Size $onnx.Size -What "Stimme $voice"
-    Save-CheckedDownload -Url $json.Url -File "$voiceFile.json" -What "Stimme $voice (Konfiguration)"
+    Save-CheckedDownload -Url $onnx.Url -File $voiceFile -Sha256 $onnx.Sha256 -Size $onnx.Size -What "Voice $voice"
+    Save-CheckedDownload -Url $json.Url -File "$voiceFile.json" -What "Voice $voice (configuration)"
 }
 
-# ---- Gesichtserkennung: SCRFD + ArcFace (InsightFace buffalo_l) ------------------------------
-Write-Step 'Gesichtserkennung: SCRFD + ArcFace'
+# ---- Face recognition: SCRFD + ArcFace (InsightFace buffalo_l) ------------------------------------
+Write-Step 'Face recognition: SCRFD + ArcFace'
 $faceDir = Join-Path $models 'face'
 # Aus dem Archiv werden nur Detektor und Merkmalsmodell gebraucht (keine Alters-/Geschlechtsschätzung).
 $faceModels = [ordered]@{
@@ -206,7 +252,7 @@ $faceModels = [ordered]@{
 }
 $missing = @($faceModels.Keys | Where-Object { -not (Test-Path (Join-Path $faceDir $_)) })
 if (-not $missing) {
-    Write-Ok 'Gesichtsmodelle vorhanden'
+    Write-Ok 'Face models present'
 } else {
     $zip = Join-Path $downloads 'buffalo_l.zip'
     Save-CheckedDownload -Url 'https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip' -File $zip `
@@ -214,24 +260,26 @@ if (-not $missing) {
     New-Item -ItemType Directory -Force $faceDir | Out-Null
     $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
     & $tar -xf $zip -C $faceDir @($faceModels.Keys)
-    if ($LASTEXITCODE -ne 0) { throw 'Entpacken der Gesichtsmodelle fehlgeschlagen.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Extracting the face models failed.' }
     foreach ($name in $faceModels.Keys) {
         $file = Join-Path $faceDir $name
-        if ((Get-Sha256 $file) -ne $faceModels[$name]) { Remove-Item $file -Force; throw "Prüfsumme von $name stimmt nicht." }
+        if ((Get-Sha256 $file) -ne $faceModels[$name]) { Remove-Item $file -Force; throw "Checksum of $name does not match." }
     }
     Remove-Item $zip -Force
-    Write-Ok 'Gesichtsmodelle installiert'
+    Write-Ok 'Face models installed'
 }
 
-# ---- LLM: Ollama ------------------------------------------------------------------------------
+# ---- LLM: Ollama ---------------------------------------------------------------------------------
 $provider = "$(Get-Setting $config $defaults 'llm.provider')"
 $llmUrl = "$(Get-Setting $config $defaults 'llm.base-url')".TrimEnd('/')
-if ($provider -ne 'ollama') {
-    Write-Step "Sprachmodell: $provider"
-    if (Test-HttpOk "$llmUrl/v1/models") { Write-Ok "LLM-Server unter $llmUrl erreichbar" }
-    else { Write-Warn2 "LLM-Server unter $llmUrl nicht erreichbar - bitte selbst starten." }
+if ($Bundle) {
+    # Bundle: Ollama und Sprachmodelle gehören nicht hinein
+} elseif ($provider -ne 'ollama') {
+    Write-Step "Language model: $provider"
+    if (Test-HttpOk "$llmUrl/v1/models") { Write-Ok "LLM server reachable at $llmUrl" }
+    else { Write-Warn2 "LLM server not reachable at $llmUrl - please start it yourself." }
 } else {
-    Write-Step 'Sprachmodell: Ollama'
+    Write-Step 'Language model: Ollama'
     function Find-Ollama {
         $cmd = Get-Command ollama -ErrorAction SilentlyContinue
         if ($cmd) { return $cmd.Source }
@@ -245,33 +293,33 @@ if ($provider -ne 'ollama') {
             $asset = Get-GitHubAsset 'ollama/ollama' '^OllamaSetup\.exe$'
             $setup = Join-Path $downloads $asset.Name
             Save-CheckedDownload -Url $asset.Url -File $setup -Sha256 $asset.Sha256 -Size $asset.Size -What "Ollama $($asset.Tag)"
-            Write-Info 'Installiere Ollama ...'
+            Write-Info 'Installing Ollama ...'
             $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/NORESTART', '/SUPPRESSMSGBOXES' -Wait -PassThru
-            if ($p.ExitCode -ne 0) { throw "Ollama-Installation fehlgeschlagen (Exit-Code $($p.ExitCode))." }
+            if ($p.ExitCode -ne 0) { throw "Ollama installation failed (exit code $($p.ExitCode))." }
             Remove-Item $setup -Force
             $ollama = Find-Ollama
-            if (-not $ollama) { throw 'Ollama wurde installiert, aber ollama.exe nicht gefunden.' }
-            Write-Ok 'Ollama installiert'
+            if (-not $ollama) { throw 'Ollama was installed, but ollama.exe was not found.' }
+            Write-Ok 'Ollama installed'
         }
-        Write-Info 'Starte Ollama ...'
+        Write-Info 'Starting Ollama ...'
         $app = Join-Path (Split-Path $ollama) 'ollama app.exe'
         if (Test-Path $app) { Start-Process $app | Out-Null } else { Start-Process $ollama -ArgumentList 'serve' -WindowStyle Hidden | Out-Null }
         $deadline = (Get-Date).AddSeconds(45)
         while (-not (Test-HttpOk "$llmUrl/api/version") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
-        if (-not (Test-HttpOk "$llmUrl/api/version")) { throw "Ollama antwortet nicht unter $llmUrl." }
+        if (-not (Test-HttpOk "$llmUrl/api/version")) { throw "Ollama does not answer at $llmUrl." }
     }
     $version = (Invoke-Json "$llmUrl/api/version").version
-    Write-Ok "Ollama $version läuft"
+    Write-Ok "Ollama $version is running"
 
     $installed = @((Invoke-Json "$llmUrl/api/tags").models | ForEach-Object { $_.name })
 
     # Prüft nur – es werden NIE Modelle heruntergeladen. Welches Modell verwendet wird, legst du in der App
-    # fest (Einstellungen → Sprachmodell, Auswahl aus den installierten Modellen). Beim allerersten Start
-    # wird ein schon vorhandenes Modell derselben Familie übernommen (z. B. qwen3.6:latest statt qwen3.6:35b-a3b).
+    # fest (Settings → Language model, Auswahl aus den installierten Modellen). Beim allerersten Start wird
+    # ein schon vorhandenes Modell derselben Familie übernommen (z. B. qwen3.6:latest statt qwen3.6:35b-a3b).
     function Confirm-OllamaModel([string]$settingPath, [string]$what) {
         $name = "$(Get-Setting $config $defaults $settingPath)"
         $match = $installed | Where-Object { $_ -eq $name -or $_ -eq "${name}:latest" } | Select-Object -First 1
-        if ($match) { Write-Ok "$what $name vorhanden"; return }
+        if ($match) { Write-Ok "$what $name present"; return }
         $family = $name.Split(':')[0]
         $sameFamily = $installed | Where-Object { $_.Split(':')[0] -eq $family } | Select-Object -First 1
         if ($firstRun -and $sameFamily) {
@@ -281,17 +329,19 @@ if ($provider -ne 'ollama') {
             }
             $config.officecompanion.$section | Add-Member -NotePropertyName $key -NotePropertyValue $sameFamily -Force
             Save-Config
-            Write-Ok "$what ${sameFamily}: in Ollama vorhanden, in config.json übernommen"
+            Write-Ok "$what ${sameFamily}: installed in Ollama, taken over into config.json"
             return
         }
-        Write-Warn2 "$what '$name' ist in Ollama nicht installiert – es wird nichts heruntergeladen."
-        Write-Info "Bitte in der App unter Einstellungen → Sprachmodell ein installiertes Modell wählen."
-        if ($installed) { Write-Info "Installiert: $($installed -join ', ')" } else { Write-Info 'In Ollama ist noch kein Modell installiert.' }
+        Write-Warn2 "$what '$name' is not installed in Ollama - nothing is downloaded."
+        Write-Info 'Please choose an installed model in the app under Settings -> Language model.'
+        if ($installed) { Write-Info "Installed: $($installed -join ', ')" } else { Write-Info 'No model is installed in Ollama yet.' }
     }
-    Confirm-OllamaModel 'memory.embedding-model' 'Embedding-Modell'
+
+    Confirm-OllamaModel 'llm.model' 'Language model'
+    Confirm-OllamaModel 'memory.embedding-model' 'Embedding model'
 }
 
 Remove-Item $downloads -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host ''
-Write-Host 'Einrichtung abgeschlossen.' -ForegroundColor Green
+Write-Host 'Setup complete.' -ForegroundColor Green
 exit 0

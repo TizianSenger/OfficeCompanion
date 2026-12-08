@@ -16,8 +16,8 @@ public class LlmConfig {
         return switch (llm.provider().toLowerCase()) {
             case "ollama" -> new OllamaLlmClient(http, mapper, llm);
             case "openai" -> new OpenAiLlmClient(http, mapper, llm);
-            default -> throw new IllegalStateException("Unbekannter LLM-Provider: " + llm.provider()
-                    + " (erlaubt: ollama, openai)");
+            default -> throw new IllegalStateException("Unknown LLM provider: " + llm.provider()
+                    + " (allowed: ollama, openai)");
         };
     }
 }

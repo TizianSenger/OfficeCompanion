@@ -1,17 +1,18 @@
 @echo off
-rem Startet OfficeCompanion. Prueft beim ersten Mal alles und laedt Fehlendes herunter
-rem (JDK/Node falls noetig, whisper.cpp, Piper, Modelle, Ollama-Modelle) - das dauert einmalig.
-rem Danach startet es in wenigen Sekunden. Details: scripts\start.ps1 und scripts\setup.ps1
+rem Starts OfficeCompanion. The first time it checks everything and downloads what is missing
+rem (JDK/Node if needed, whisper.cpp, Piper, speech and face models) - this takes a while once.
+rem After that it starts within seconds. Language models are never downloaded (choose one in the app).
+rem Behind a company proxy: see README.md, section "Proxy". Details: scripts\start.ps1, scripts\setup.ps1
 setlocal
 cd /d "%~dp0"
 
-rem Aus PowerShell 7 gestartet, erbt Windows PowerShell sonst einen fremden Modulpfad.
+rem Started from PowerShell 7, Windows PowerShell would otherwise inherit a foreign module path.
 set "PSModulePath="
 
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start.ps1" %*
 if errorlevel 1 (
     echo.
-    echo Start fehlgeschlagen - siehe Meldungen oben.
+    echo Start failed - see the messages above.
     pause
     exit /b 1
 )

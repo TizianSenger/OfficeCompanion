@@ -43,7 +43,7 @@ class LlmClientsTest {
         try (var server = new FakeHttpServer((req, ex) -> FakeHttpServer.respond(ex, 200, "application/json",
                 "{\"models\":[{\"name\":\"anderes:latest\"}]}".getBytes(StandardCharsets.UTF_8)))) {
             var client = new OllamaLlmClient(http, mapper, TestConfigs.llm(server.baseUrl(), "ollama"));
-            assertThatThrownBy(client::warmUp).hasMessageContaining("qwen-test").hasMessageContaining("nicht installiert");
+            assertThatThrownBy(client::warmUp).hasMessageContaining("qwen-test").hasMessageContaining("not installed");
         }
     }
 

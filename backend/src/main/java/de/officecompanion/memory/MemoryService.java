@@ -41,7 +41,7 @@ public class MemoryService {
         try {
             vector = embeddings.embed(text);
         } catch (Exception e) {
-            log.warn("Embedding fehlgeschlagen, Erinnerung ohne Vektor gespeichert: {}", e.getMessage());
+            log.warn("Embedding failed, memory stored without vector: {}", e.getMessage());
         }
         return persons.addMemory(personId, type, text.strip(), vector);
     }
@@ -56,7 +56,7 @@ public class MemoryService {
         try {
             q = embeddings.embed(query);
         } catch (Exception e) {
-            log.warn("Embedding der Anfrage fehlgeschlagen, nehme neueste Erinnerungen: {}", e.getMessage());
+            log.warn("Embedding the query failed, using the newest memories: {}", e.getMessage());
             return all.stream().limit(k).map(m -> new Hit(m, 0f)).toList();
         }
         for (PersonRepository.Memory m : all) {

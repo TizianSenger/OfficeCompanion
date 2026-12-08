@@ -34,16 +34,16 @@ public class OpenAiLlmClient implements LlmClient {
 
     @Override
     public void warmUp() throws IOException, InterruptedException {
-        ObjectNode body = baseRequest(List.of(ChatMessage.user("Hallo")), List.of(), false);
+        ObjectNode body = baseRequest(List.of(ChatMessage.user("Hello")), List.of(), false);
         body.put("max_tokens", 1);
         HttpResponse<String> response;
         try {
             response = http.send(post(body, Duration.ofMinutes(5)), HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) {
-            throw new IOException("LLM-Server unter " + config.baseUrl() + " nicht erreichbar", e);
+            throw new IOException("LLM server not reachable at " + config.baseUrl(), e);
         }
         if (response.statusCode() != 200) {
-            throw new IOException("LLM-Server antwortet mit HTTP " + response.statusCode() + ": " + response.body());
+            throw new IOException("LLM server answered with HTTP " + response.statusCode() + ": " + response.body());
         }
     }
 
@@ -78,7 +78,7 @@ public class OpenAiLlmClient implements LlmClient {
                     toolsUnsupported = true;
                     return chat(messages, List.of(), onDelta, cancel);
                 }
-                throw new IOException("LLM-Server antwortet mit HTTP " + response.statusCode() + ": " + error);
+                throw new IOException("LLM server answered with HTTP " + response.statusCode() + ": " + error);
             }
             Iterator<String> it = lines.iterator();
             while (!cancel.isCancelled() && it.hasNext()) {

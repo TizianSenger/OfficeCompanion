@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Erkennt die festen Sprachbefehle und eindeutige Zustimmung (ohne LLM, damit es verlässlich ist). */
+/** Erkennt die festen Sprachbefehle und eindeutige Zustimmung (ohne LLM, damit es verlässlich ist). Englisch. */
 public final class Intents {
 
     public enum Intent {
@@ -17,32 +17,32 @@ public final class Intents {
     }
 
     private static final List<String> ENROLL = List.of(
-            "lern mich kennen", "lerne mich kennen", "lern mich bitte kennen", "lerne mich bitte kennen",
-            "merk dir mein gesicht", "merke dir mein gesicht", "speicher mich", "speichere mich");
+            "get to know me", "learn who i am", "learn my face", "remember my face", "remember me", "save my face",
+            "please get to know me");
     private static final List<String> WHAT_KNOW = List.of(
-            "was weißt du über mich", "was weisst du über mich", "was weißt du von mir", "was hast du über mich gespeichert",
-            "was speicherst du über mich", "welche daten hast du über mich", "was weißt du alles über mich");
+            "what do you know about me", "what have you stored about me", "what have you saved about me",
+            "what data do you have about me", "what do you remember about me", "what did you store about me");
     private static final List<String> FORGET = List.of(
-            "vergiss mich", "vergiß mich", "lösch mich", "lösche mich", "lösch alles über mich", "lösche alles über mich",
-            "lösche meine daten", "lösch meine daten");
-    private static final Set<String> CANCEL = Set.of("abbrechen", "abbruch", "stopp", "stop", "halt", "vergiss es");
+            "forget me", "delete me", "delete everything about me", "delete my data", "erase my data",
+            "forget everything about me");
+    private static final Set<String> CANCEL = Set.of("cancel", "stop", "abort", "never mind", "nevermind", "forget it");
 
     /** Nur diese Antworten gelten als eindeutiges Ja – alles andere ist ein Nein. */
     private static final Set<String> CLEAR_YES = Set.of(
-            "ja", "jawohl", "ja bitte", "ja gerne", "ja gern", "ja klar", "ja natürlich", "ja sicher", "ja genau",
-            "einverstanden", "ja einverstanden", "ich bin einverstanden", "ja ich bin einverstanden",
-            "ja das ist okay", "ja das ist ok");
-    /** Für Rückfragen wie "Habe ich deinen Namen richtig verstanden?" (keine Einwilligung). */
+            "yes", "yes please", "yes i do", "yes i agree", "i agree", "i do", "agreed", "yes agreed", "yes of course",
+            "yes sure", "yes that's fine", "yes that is fine", "yes that's okay", "yes that is okay", "yeah", "yep");
+    /** Für Rückfragen wie "Did I get your name right?" (keine Einwilligung). */
     private static final Set<String> CONFIRM = Set.of(
-            "ja das stimmt", "das stimmt", "stimmt", "ja richtig", "richtig", "genau", "ja genau", "korrekt");
+            "correct", "that's correct", "that is correct", "that's right", "that is right", "right", "exactly",
+            "yes correct", "yes that's right", "yes that's correct", "yes exactly", "sure", "ok", "okay");
 
-    private static final Pattern PUNCT = Pattern.compile("[\\p{Punct}„“‚‘«»…]+");
+    private static final Pattern PUNCT = Pattern.compile("[\\p{Punct}&&[^']]+|[“”‘’«»…]+");
 
     private Intents() {
     }
 
     static String normalize(String text) {
-        return PUNCT.matcher(text.toLowerCase(Locale.GERMAN)).replaceAll(" ").replaceAll("\\s+", " ").strip();
+        return PUNCT.matcher(text.toLowerCase(Locale.ENGLISH).replace('’', '\'')).replaceAll(" ").replaceAll("\\s+", " ").strip();
     }
 
     public static Intent classify(String text) {
@@ -62,7 +62,7 @@ public final class Intents {
         return Intent.NONE;
     }
 
-    /** Eindeutiges Ja – "ja aber", "jein", "vielleicht" usw. zählen nicht. */
+    /** Eindeutiges Ja – "yes but", "maybe" usw. zählen nicht. */
     public static boolean isClearYes(String text) {
         return CLEAR_YES.contains(normalize(text));
     }
@@ -73,17 +73,17 @@ public final class Intents {
     }
 
     private static final Pattern NAME_PREFIX = Pattern.compile(
-            "^(ich heiße|ich heisse|mein name ist|ich bin der|ich bin die|ich bin|man nennt mich|nenn mich|nenne mich|das ist|hier ist)\\s+",
+            "^(my name is|my name's|i am|i'm|im|call me|it's|it is|this is|they call me|you can call me)\\s+",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern ROLE_PREFIX = Pattern.compile(
-            "^(ich bin hier( als| der| die)?|ich arbeite hier als|ich arbeite als|ich bin der|ich bin die|ich bin|meine rolle ist|"
-                    + "ich mache|ich bin zuständig für|als)\\s+", Pattern.CASE_INSENSITIVE);
+            "^(i work here as|i work as|i'm working as|my role is|my job is|i'm the|i am the|i'm an|i am an|i'm a|i am a|"
+                    + "i'm|i am|i do|i'm responsible for|as)\\s+", Pattern.CASE_INSENSITIVE);
 
-    /** Zieht einen Namen aus "Ich heiße Anna Schmidt." → "Anna Schmidt". */
+    /** "My name is anna smith." → "Anna Smith". */
     public static String extractName(String text) {
         String t = text.strip().replaceAll("[.!?…]+$", "").strip();
         t = NAME_PREFIX.matcher(t).replaceFirst("");
-        t = t.replaceAll("(?i)\\s+(und du|und wer bist du)$", "");
+        t = t.replaceAll("(?i)\\s+(and you|and who are you|nice to meet you)$", "");
         String[] words = t.split("\\s+");
         var sb = new StringBuilder();
         for (int i = 0; i < Math.min(words.length, 4); i++) {
@@ -99,11 +99,11 @@ public final class Intents {
         return sb.toString();
     }
 
-    /** "Ich arbeite hier als Entwicklerin." → "Entwicklerin". */
+    /** "I work here as a developer." → "Developer". */
     public static String extractRole(String text) {
         String t = text.strip().replaceAll("[.!?…]+$", "").strip();
         t = ROLE_PREFIX.matcher(t).replaceFirst("");
-        t = t.replaceAll("(?i)^(ein|eine|einer)\\s+", "");
+        t = t.replaceAll("(?i)^(a|an|the)\\s+", "");
         if (t.isEmpty()) {
             return "";
         }

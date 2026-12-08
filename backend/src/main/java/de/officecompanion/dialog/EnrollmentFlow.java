@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
  * Gesicht aus mehreren Blickwinkeln aufnehmen → speichern.
  *
  * <p>Bis zum letzten Schritt liegt alles nur im Arbeitsspeicher. Jede andere Antwort als ein eindeutiges
- * Ja, "Abbrechen", fehlende Gesichter oder eine Zeitüberschreitung brechen ab – dann wird nichts gespeichert.
+ * Ja, "Cancel", fehlende Gesichter oder eine Zeitüberschreitung brechen ab – dann wird nichts gespeichert.
  */
 public final class EnrollmentFlow {
 
@@ -50,11 +50,11 @@ public final class EnrollmentFlow {
 
     /** Blickrichtungen und ab welcher Aufnahme sie gelten. */
     private static final String[][] STEPS = {
-            {"0", "Bitte schau gerade in die Kamera."},
-            {"2", "Dreh den Kopf jetzt leicht nach links."},
-            {"4", "Und jetzt leicht nach rechts."},
-            {"6", "Jetzt leicht nach oben."},
-            {"7", "Und zum Schluss leicht nach unten."}
+            {"0", "Please look straight into the camera."},
+            {"2", "Now turn your head slightly to the left."},
+            {"4", "And now slightly to the right."},
+            {"6", "Now look up a little."},
+            {"7", "And finally, look down a little."}
     };
 
     private final Host host;
@@ -88,7 +88,7 @@ public final class EnrollmentFlow {
     synchronized void start() {
         stage = Stage.CONSENT;
         update(null);
-        host.say("Gern lerne ich dich kennen. " + ConsentNotice.TEXT + " " + ConsentNotice.QUESTION);
+        host.say("I'd be happy to get to know you. " + ConsentNotice.TEXT + " " + ConsentNotice.QUESTION);
     }
 
     /** Gesprochene oder getippte Antwort. */
@@ -97,7 +97,7 @@ public final class EnrollmentFlow {
             return;
         }
         if (Intents.classify(text) == Intents.Intent.CANCEL) {
-            abort("Okay, abgebrochen. Ich habe nichts gespeichert.");
+            abort("Okay, cancelled. I haven't stored anything.");
             return;
         }
         switch (stage) {
@@ -105,23 +105,23 @@ public final class EnrollmentFlow {
             case NAME -> {
                 String n = Intents.extractName(text);
                 if (n.isBlank()) {
-                    retry("Das habe ich nicht verstanden. Wie heißt du?");
+                    retry("Sorry, I didn't catch that. What's your name?");
                     return;
                 }
                 name = n;
                 stage = Stage.CONFIRM_NAME;
                 update(null);
-                host.say("Ich habe " + name + " verstanden. Stimmt das?");
+                host.say("I understood " + name + ". Is that right?");
             }
             case CONFIRM_NAME -> {
                 if (Intents.isConfirmation(text)) {
                     stage = Stage.ROLE;
                     attempts = 0;
                     update(null);
-                    host.say("Freut mich, " + name + ". Was ist deine Rolle hier im Büro?");
+                    host.say("Nice to meet you, " + name + ". What's your role here in the office?");
                 } else {
                     stage = Stage.NAME;
-                    retry("Dann sag mir deinen Namen bitte noch einmal.");
+                    retry("Then please tell me your name once more.");
                 }
             }
             case ROLE -> {
@@ -129,7 +129,7 @@ public final class EnrollmentFlow {
                 startCapture();
             }
             default -> {
-                // während der Aufnahme zählen nur "Abbrechen" (oben) und die Bilder
+                // während der Aufnahme zählen nur "Cancel" (oben) und die Bilder
             }
         }
     }
@@ -137,25 +137,25 @@ public final class EnrollmentFlow {
     /** Ja/Nein über die Tasten in der Oberfläche. */
     synchronized void onConsentButton(boolean yes) {
         if (stage == Stage.CONSENT) {
-            onConsent(yes, yes ? "Ja (Taste in der Oberfläche)" : "Nein (Taste in der Oberfläche)");
+            onConsent(yes, yes ? "Yes (button in the user interface)" : "No (button in the user interface)");
         }
     }
 
     private void onConsent(boolean yes, String answer) {
         if (!yes) {
-            abort("Alles klar, dann speichere ich nichts über dich.");
+            abort("Alright, then I won't store anything about you.");
             return;
         }
         consentAnswer = answer;
         consentAt = Instant.now();
         stage = Stage.NAME;
         update(null);
-        host.say("Danke! Wie heißt du?");
+        host.say("Thank you! What's your name?");
     }
 
     private void retry(String question) {
         if (++attempts >= MAX_ATTEMPTS) {
-            abort("Das klappt gerade nicht. Ich habe nichts gespeichert – versuch es gern später noch einmal.");
+            abort("That doesn't seem to work right now. I haven't stored anything – feel free to try again later.");
             return;
         }
         update(null);
@@ -167,14 +167,14 @@ public final class EnrollmentFlow {
         samples.clear();
         stepShown = -1;
         update(STEPS[0][1]);
-        host.say("Danke. Jetzt merke ich mir dein Gesicht. " + STEPS[0][1]);
+        host.say("Thanks. Now I'll memorize your face. " + STEPS[0][1]);
         stepShown = 0;
         capture.startCapture(this::onSample);
         timeout = scheduler.schedule(() -> {
             synchronized (this) {
                 if (stage == Stage.CAPTURE) {
-                    abort("Ich konnte dein Gesicht nicht gut genug erfassen. Ich habe nichts gespeichert. "
-                            + "Achte darauf, dass nur du im Bild bist, und versuch es noch einmal.");
+                    abort("I couldn't capture your face well enough, so I haven't stored anything. "
+                            + "Please make sure you're the only one in the picture and try again.");
                 }
             }
         }, CAPTURE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
@@ -205,7 +205,7 @@ public final class EnrollmentFlow {
             stepShown = step;
             host.say(STEPS[step][1]);
         }
-        update(samples.size() < SAMPLES ? STEPS[step][1] : "Fertig!");
+        update(samples.size() < SAMPLES ? STEPS[step][1] : "Done!");
         if (samples.size() >= SAMPLES) {
             finish();
         }
@@ -220,7 +220,7 @@ public final class EnrollmentFlow {
         wipe();
         stage = Stage.DONE;
         update(null);
-        host.say("Danke, " + name + "! Ab jetzt erkenne ich dich wieder.");
+        host.say("Thank you, " + name + "! From now on I'll recognize you.");
         host.finished(new Identity(true, id, name, 1f));
     }
 

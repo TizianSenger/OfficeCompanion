@@ -103,7 +103,7 @@ public record OfficeCompanionProperties(
      * @param matchThreshold    ab dieser Kosinus-Ähnlichkeit gilt ein Gesicht als bekannte Person
      * @param minFaceSize       kleinere Gesichter (Pixel, im Kamerabild) werden ignoriert – Leute weiter hinten im Raum
      * @param reidentifyEvery   wie oft das Hauptgesicht erneut abgeglichen wird
-     * @param arriveFrames      so viele Bilder in Folge, bis jemand als anwesend gilt (nicht nur vorbeigelaufen)
+     * @param arriveAfter       so lange ununterbrochen im Bild, bis jemand als anwesend gilt (nicht nur vorbeigelaufen)
      * @param leaveTimeout      so lange ohne Gesicht, bis die Person als gegangen gilt (Gesprächsende)
      */
     public record Face(
@@ -115,7 +115,7 @@ public record OfficeCompanionProperties(
             float matchThreshold,
             @Positive int minFaceSize,
             @NotNull Duration reidentifyEvery,
-            @Positive int arriveFrames,
+            @NotNull Duration arriveAfter,
             @NotNull Duration leaveTimeout,
             boolean greetGuests,
             @NotBlank String guestGreeting,
