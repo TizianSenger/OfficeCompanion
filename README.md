@@ -21,7 +21,7 @@ App-Fenster). Danach startet die App in Sekunden – im Vollbild und immer im Vo
 | JDK 21, Node.js (nur falls nicht installiert) | Microsoft / nodejs.org | `runtime\tools\` |
 | whisper.cpp-Server (CUDA bei NVIDIA, sonst CPU) | GitHub ggml-org/whisper.cpp | `runtime\tools\whisper\` |
 | Whisper-Modell large-v3-turbo | Hugging Face | `runtime\models\whisper\` |
-| Piper (eigene Python-Umgebung über uv) | GitHub astral-sh/uv, PyPI | `runtime\tools\` |
+| Piper (eigene Python-Umgebung über uv; nutzt vorhandenes Python 3.12, falls installiert) | GitHub astral-sh/uv, PyPI | `runtime\tools\` |
 | Stimme en_US-lessac-high | Hugging Face rhasspy/piper-voices | `runtime\models\piper\` |
 | Gesichtsmodelle SCRFD + ArcFace (InsightFace buffalo_l) | GitHub deepinsight/insightface | `runtime\models\face\` |
 | Ollama selbst (nur falls nicht installiert) | GitHub ollama | Ollama |
@@ -85,12 +85,13 @@ start.bat
 
 `npm install` verwendet die in npm konfigurierte Registry (z. B. das interne Nexus). Der separate
 Electron-Binärdownload verwendet den Windows-authentifizierten Proxy, wenn einer in den
-Windows-Einstellungen erkannt wird. Für den Backend-Build verwendet `start.bat` ein installiertes
-Maven, falls vorhanden (und damit dessen `~/.m2/settings.xml`); andernfalls wird der Maven Wrapper
-gestartet. `uv` (Python-Pakete für Piper) kann sich nicht mit einem Proxy anmelden, der ausschließlich
-Windows-Authentifizierung verlangt. In dem Fall am Arbeitsrechner am einfachsten den **Installer**
-verwenden – er bringt alles mit (Java, App, whisper.cpp, Piper, Modelle) und braucht beim ersten Start
-kein Internet.
+Windows-Einstellungen erkannt wird. Für Piper verwendet `uv` ein vorhandenes Python 3.12 und den
+Python-Paketindex aus `%APPDATA%\pip\pip.ini`, falls vorhanden. Für den Backend-Build verwendet
+`start.bat` ein installiertes Maven, falls vorhanden (und damit dessen `~/.m2/settings.xml`);
+andernfalls wird der Maven Wrapper gestartet. Wenn kein Python installiert ist, muss `uv` Python
+selbst herunterladen; das funktioniert nicht an Proxys, die ausschließlich Windows-Authentifizierung
+verlangen. In dem Fall am Arbeitsrechner am einfachsten den **Installer** verwenden – er bringt alles
+mit (Java, App, whisper.cpp, Piper, Modelle) und braucht beim ersten Start kein Internet.
 
 ## Einstellungen (⚙ oben rechts, Admin-PIN)
 

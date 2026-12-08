@@ -183,6 +183,25 @@ $venv = Join-Path $tools 'piper-venv'
 $venvPython = Join-Path $venv 'Scripts\python.exe'
 $piperMarker = Join-Path $venv '.piper-version'
 $pythonHome = Join-Path $tools 'python'
+$systemPython = $null
+if (-not $Bundle) {
+    $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
+    if ($launcher) {
+        $candidate = & $launcher.Source "-$PythonVersion" -c 'import sys; print(sys.executable)' 2>$null
+        if ($LASTEXITCODE -eq 0 -and $candidate -and (Test-Path "$candidate")) {
+            $systemPython = "$candidate".Trim()
+        }
+    }
+    if (-not $systemPython) {
+        $pythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
+        if ($pythonCommand) {
+            $versionOutput = & $pythonCommand.Source --version 2>&1
+            if ($versionOutput -match "^Python $([regex]::Escape($PythonVersion))(\.\d+)?$") {
+                $systemPython = $pythonCommand.Source
+            }
+        }
+    }
+}
 
 # Die Python-Umgebung verweist absolut auf ihr Python (pyvenv.cfg). Kommt sie aus dem Installer, liegt
 # Python an einem anderen Ort als beim Bauen – dann den Verweis korrigieren.
@@ -212,13 +231,35 @@ if ($piperOk) {
         Expand-ZipTo $zip $uvDir
         Remove-Item $zip -Force
     }
-    # uv holt ein eigenes Python in tools\python – das System-Python bleibt unberührt.
+    # Bundle builds use managed Python; regular setup uses an installed Python when available.
     $env:UV_PYTHON_INSTALL_DIR = $pythonHome
     $env:UV_CACHE_DIR = Join-Path $tools 'uv-cache'
-    $env:UV_PYTHON_PREFERENCE = 'only-managed'
+    $pipConfigFile = Join-Path $env:APPDATA 'pip\pip.ini'
+    if (Test-Path $pipConfigFile) {
+        $pipConfigText = Get-Content $pipConfigFile -Raw
+        $indexMatch = [regex]::Match($pipConfigText, '(?im)^\s*index-url\s*=\s*(\S+)')
+        if ($indexMatch.Success) {
+            $indexUrl = $indexMatch.Groups[1].Value
+            $indexUri = [Uri]$indexUrl
+            $env:UV_INDEX_URL = $indexUrl
+            $env:UV_SYSTEM_CERTS = 'true'
+            $noProxyHosts = @($env:NO_PROXY -split ',') + @($env:no_proxy -split ',') + @($indexUri.Host)
+            $env:NO_PROXY = ($noProxyHosts | Where-Object { $_ } | Select-Object -Unique) -join ','
+            $env:no_proxy = $env:NO_PROXY
+            Write-Info "Using Python package index from pip.ini: $($indexUri.Host)"
+        }
+    }
+    if ($systemPython) {
+        $pythonSource = $systemPython
+        $env:UV_PYTHON_PREFERENCE = 'only-system'
+        Write-Info "Using installed Python $PythonVersion`: $systemPython"
+    } else {
+        $pythonSource = $PythonVersion
+        $env:UV_PYTHON_PREFERENCE = 'only-managed'
+    }
     if (Test-Path $venv) { Remove-Item $venv -Recurse -Force }
     Write-Info "Creating Python environment (Python $PythonVersion) ..."
-    & $uv venv $venv --python $PythonVersion --quiet
+    & $uv venv $venv --python $pythonSource --quiet
     if ($LASTEXITCODE -ne 0) { throw 'uv venv failed.' }
     Write-Info "Installing piper-tts $PiperVersion ..."
     & $uv pip install --python $venvPython --quiet "piper-tts[http]==$PiperVersion"
