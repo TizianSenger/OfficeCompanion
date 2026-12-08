@@ -1,0 +1,65 @@
+PS C:\dev\git\OfficeCompanion> .\start.bat  
+
+==> Java (JDK 21)
+    OK  Java 21: C:\dev\programs\jdk
+
+==> Node.js
+    OK  Node.js v24.22.3
+
+==> Frontend: dependencies
+npm warn deprecated rcedit@5.0.2: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
+
+> officecompanion-frontend@1.0.0 postinstall
+> node node_modules/electron/install.js && node scripts/copy-vad-assets.mjs
+
+TypeError: fetch failed
+npm error code 1
+npm error path C:\dev\git\OfficeCompanion\frontend
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c node node_modules/electron/install.js && node scripts/copy-vad-assets.mjs
+npm error A complete log of this run can be found in: C:\Users\SETi157\AppData\Local\npm-cache\_logs\2026-12-08T12_15_40_956Z-debug-0.log
+npm install failed. Behind a proxy: see README, section "Proxy".
+In C:\dev\git\OfficeCompanion\scripts\start.ps1:96 Zeichen:36
++ ... DE -ne 0) { throw 'npm install failed. Behind a proxy: see README, se ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (npm install fai...ection "Proxy".:String) [], RuntimeException
+    + FullyQualifiedErrorId : npm install failed. Behind a proxy: see README, section "Proxy".
+ 
+
+Start failed - see the messages above.
+Drücken Sie eine beliebige Taste . . . 
+PS C:\dev\git\OfficeCompanion> git st
+On branch feature/grundgeruest-sprachkette
+Your branch is up to date with 'origin/feature/grundgeruest-sprachkette'.
+
+nothing to commit, working tree clean
+PS C:\dev\git\OfficeCompanion> .\start.bat
+
+==> Java (JDK 21)
+    OK  Java 21: C:\dev\programs\jdk
+
+==> Node.js
+    OK  Node.js v24.22.3
+
+==> Frontend: dependencies
+    OK  up to date
+
+==> Building backend
+icm : Ausnahme beim Aufrufen von "DownloadFile" mit 2 Argument(en):  "Der Remoteserver hat einen Fehler zurückgegeben: (407) Proxyauthentifizierung erforderlich."
+In Zeile:1 Zeichen:74
++ ... 'mvnw.cmd'; icm -ScriptBlock ([Scriptblock]::Create((Get-Content -Raw ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Invoke-Command], MethodInvocationException
+    + FullyQualifiedErrorId : WebException,Microsoft.PowerShell.Commands.InvokeCommandCommand
+ 
+Cannot start maven from wrapper  
+Backend build failed (mvnw package).
+In C:\dev\git\OfficeCompanion\scripts\start.ps1:111 Zeichen:36
++ ... $LASTEXITCODE -ne 0) { throw 'Backend build failed (mvnw package).' }
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Backend build failed (mvnw package).:String) [], RuntimeException
+    + FullyQualifiedErrorId : Backend build failed (mvnw package).
+ 
+
+Start failed - see the messages above.
+Drücken Sie eine beliebige Taste . . . 
