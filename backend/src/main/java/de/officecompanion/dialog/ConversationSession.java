@@ -1,6 +1,7 @@
 package de.officecompanion.dialog;
 
 import de.officecompanion.config.OfficeCompanionProperties;
+import de.officecompanion.face.Identity;
 import de.officecompanion.llm.CancelToken;
 import de.officecompanion.llm.ChatMessage;
 import de.officecompanion.llm.LlmClient;
@@ -60,9 +61,15 @@ public final class ConversationSession implements AutoCloseable {
     private Activity activity = Activity.IDLE;
     private ScheduledFuture<?> idleTimer;
 
+    private final OfficeCompanionProperties.Face faceConfig;
+    private volatile Identity person;
+    private volatile long lastGreetingNanos = Long.MIN_VALUE / 2;
+
     public ConversationSession(SttClient stt, LlmClient llm, TtsEngine tts, PromptBuilder prompts,
                                Predicate<String> serviceReady, OfficeCompanionProperties.Conversation config,
+                               OfficeCompanionProperties.Face faceConfig,
                                ScheduledExecutorService scheduler, ClientSink sink) {
+        this.faceConfig = faceConfig;
         this.stt = stt;
         this.llm = llm;
         this.tts = tts;
@@ -120,6 +127,41 @@ public final class ConversationSession implements AutoCloseable {
         setStatus(DialogState.IDLE, Activity.IDLE);
     }
 
+    // ---- Eingänge von der Kamera ------------------------------------------------------------
+
+    /** Jemand steht (seit ein paar Bildern) vor dem Terminal. */
+    public void onPersonArrived(Identity identity) {
+        person = identity;
+        boolean greet = identity.known() || faceConfig.greetGuests();
+        long now = System.nanoTime();
+        synchronized (this) {
+            if (!greet || dialogState != DialogState.IDLE || activity != Activity.IDLE
+                    || now - lastGreetingNanos < faceConfig.greetCooldown().toNanos()) {
+                return;
+            }
+            lastGreetingNanos = now;
+        }
+        String text = identity.known() ? "Hallo " + identity.name() + "!" : faceConfig.guestGreeting();
+        turnExecutor.submit(() -> runGreeting(text));
+    }
+
+    public void onPersonChanged(Identity identity) {
+        person = identity;
+    }
+
+    /** Die Person ist aus dem Bild gegangen: Gespräch beenden (laufende Antwort abbrechen). */
+    public void onPersonLeft() {
+        person = null;
+        cancelCurrent();
+        stopIdleTimer();
+        endConversation(true);
+    }
+
+    /** Kamera aus: Wer da ist, ist unbekannt – das Gespräch läuft aber weiter. */
+    public void onCameraOff() {
+        person = null;
+    }
+
     public synchronized ServerMessage.Status status() {
         return new ServerMessage.Status(dialogState, activity);
     }
@@ -170,7 +212,7 @@ public final class ConversationSession implements AutoCloseable {
             }
             List<ChatMessage> messages;
             synchronized (history) {
-                messages = prompts.build(new ArrayList<>(history), text);
+                messages = prompts.build(new ArrayList<>(history), text, person);
             }
             var splitter = new SentenceSplitter();
             String answer = llm.streamChat(messages, delta -> {
@@ -196,6 +238,20 @@ public final class ConversationSession implements AutoCloseable {
                 fail(turn, "Da ist etwas schiefgegangen: " + e.getMessage());
             }
         }
+    }
+
+    /** Begrüßung ohne LLM: fester Text, direkt vorgelesen. */
+    private void runGreeting(String text) {
+        Turn turn = new Turn(turnCounter.incrementAndGet());
+        turn.greeting = true;
+        current = turn;
+        setStatus(DialogState.GREETING, Activity.SPEAKING);
+        sink.send(new ServerMessage.AssistantText(turn.id, text, true));
+        synchronized (history) {
+            history.addLast(ChatMessage.assistant(text));
+        }
+        speak(turn, text);
+        ttsExecutor.submit(() -> endOfSpeech(turn));
     }
 
     /** Synthetisiert einen Satz (der Reihe nach, parallel zur weiteren LLM-Ausgabe) und schickt ihn. */
@@ -232,9 +288,11 @@ public final class ConversationSession implements AutoCloseable {
         }
         turn.ttsFinished = true;
         sink.send(new ServerMessage.TtsEnd(turn.id));
-        sink.send(new ServerMessage.Metrics(turn.id, turn.sttMs, turn.llmFirstTokenMs, turn.firstAudioMs, turn.elapsedMs()));
-        log.info("Runde {}: STT {} ms, LLM erstes Token {} ms, erstes Audio {} ms, gesamt {} ms",
-                turn.id, turn.sttMs, turn.llmFirstTokenMs, turn.firstAudioMs, turn.elapsedMs());
+        if (!turn.greeting) {
+            sink.send(new ServerMessage.Metrics(turn.id, turn.sttMs, turn.llmFirstTokenMs, turn.firstAudioMs, turn.elapsedMs()));
+            log.info("Runde {}: STT {} ms, LLM erstes Token {} ms, erstes Audio {} ms, gesamt {} ms",
+                    turn.id, turn.sttMs, turn.llmFirstTokenMs, turn.firstAudioMs, turn.elapsedMs());
+        }
         if (!turn.audioSent) {
             finishTurn(turn); // nichts abzuspielen: Frontend meldet kein playback_done
         }
@@ -301,7 +359,7 @@ public final class ConversationSession implements AutoCloseable {
 
     private synchronized void startIdleTimer() {
         stopIdleTimer();
-        idleTimer = scheduler.schedule(this::endConversation, config.idleTimeout().toMillis(), TimeUnit.MILLISECONDS);
+        idleTimer = scheduler.schedule(() -> endConversation(false), config.idleTimeout().toMillis(), TimeUnit.MILLISECONDS);
     }
 
     private synchronized void stopIdleTimer() {
@@ -311,10 +369,13 @@ public final class ConversationSession implements AutoCloseable {
         }
     }
 
-    /** Nach Stille: Gespräch beenden, Verlauf verwerfen. (Ab Schritt 5: vorher zusammenfassen.) */
-    private void endConversation() {
+    /**
+     * Nach Stille oder wenn die Person gegangen ist: Gespräch beenden, Verlauf verwerfen.
+     * (Ab Schritt 5: vorher zusammenfassen.)
+     */
+    private void endConversation(boolean force) {
         Turn turn = current;
-        if (turn != null && !turn.finished) {
+        if (!force && turn != null && !turn.finished) {
             return;
         }
         synchronized (history) {
@@ -322,7 +383,7 @@ public final class ConversationSession implements AutoCloseable {
             pendingUserText = "";
         }
         setStatus(DialogState.IDLE, Activity.IDLE);
-        log.info("Gespräch nach {} s Stille beendet", config.idleTimeout().toSeconds());
+        log.info(force ? "Gespräch beendet (Person gegangen)" : "Gespräch nach Stille beendet");
     }
 
     @Override
@@ -345,6 +406,7 @@ public final class ConversationSession implements AutoCloseable {
         volatile Long llmFirstTokenMs;
         volatile Long firstAudioMs;
         volatile boolean audioSent;
+        volatile boolean greeting;
         volatile boolean ttsFinished;
         volatile boolean finished;
 

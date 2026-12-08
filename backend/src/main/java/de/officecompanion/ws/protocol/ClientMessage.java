@@ -12,7 +12,8 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
         @JsonSubTypes.Type(value = ClientMessage.SpeechStart.class, name = "speech_start"),
         @JsonSubTypes.Type(value = ClientMessage.PlaybackDone.class, name = "playback_done"),
         @JsonSubTypes.Type(value = ClientMessage.Cancel.class, name = "cancel"),
-        @JsonSubTypes.Type(value = ClientMessage.ResetConversation.class, name = "reset_conversation")
+        @JsonSubTypes.Type(value = ClientMessage.ResetConversation.class, name = "reset_conversation"),
+        @JsonSubTypes.Type(value = ClientMessage.Camera.class, name = "camera")
 })
 public sealed interface ClientMessage {
 
@@ -42,5 +43,9 @@ public sealed interface ClientMessage {
 
     /** Gesprächsverlauf verwerfen. */
     record ResetConversation() implements ClientMessage {
+    }
+
+    /** Kamera ein- oder ausgeschaltet. */
+    record Camera(boolean on) implements ClientMessage {
     }
 }

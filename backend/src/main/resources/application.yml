@@ -69,6 +69,22 @@ officecompanion:
     max-history-turns: 10
     idle-timeout: 60s
 
+  face:
+    enabled: true
+    detector-file: det_10g.onnx      # SCRFD (InsightFace buffalo_l)
+    recognizer-file: w600k_r50.onnx  # ArcFace R50 (InsightFace buffalo_l)
+    detector-size: 320
+    detection-threshold: 0.5
+    match-threshold: 0.40
+    min-face-size: 60
+    reidentify-every: 3s
+    arrive-frames: 2
+    leave-timeout: 6s
+    greet-guests: true
+    guest-greeting: Hallo! Schön, dass du da bist. Wie kann ich dir helfen?
+    greet-cooldown: 2m
+    threads: 0                       # 0 = automatisch
+
   assistant:
     name: Companion
     system-prompt: >-

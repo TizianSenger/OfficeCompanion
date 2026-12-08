@@ -23,7 +23,8 @@ public record OfficeCompanionProperties(
         @Valid @NotNull Stt stt,
         @Valid @NotNull Tts tts,
         @Valid @NotNull Conversation conversation,
-        @Valid @NotNull Assistant assistant) {
+        @Valid @NotNull Assistant assistant,
+        @Valid @NotNull Face face) {
 
     public Path homeDir() {
         return Path.of(home).toAbsolutePath().normalize();
@@ -78,5 +79,32 @@ public record OfficeCompanionProperties(
     }
 
     public record Assistant(@NotBlank String name, @NotBlank String systemPrompt) {
+    }
+
+    /**
+     * Gesichtserkennung.
+     *
+     * @param detectorSize      Eingabegröße des Detektors (Vielfaches von 32); 320 reicht für Personen vor dem Terminal
+     * @param matchThreshold    ab dieser Kosinus-Ähnlichkeit gilt ein Gesicht als bekannte Person
+     * @param minFaceSize       kleinere Gesichter (Pixel, im Kamerabild) werden ignoriert – Leute weiter hinten im Raum
+     * @param reidentifyEvery   wie oft das Hauptgesicht erneut abgeglichen wird
+     * @param arriveFrames      so viele Bilder in Folge, bis jemand als anwesend gilt (nicht nur vorbeigelaufen)
+     * @param leaveTimeout      so lange ohne Gesicht, bis die Person als gegangen gilt (Gesprächsende)
+     */
+    public record Face(
+            boolean enabled,
+            @NotBlank String detectorFile,
+            @NotBlank String recognizerFile,
+            @Positive int detectorSize,
+            float detectionThreshold,
+            float matchThreshold,
+            @Positive int minFaceSize,
+            @NotNull Duration reidentifyEvery,
+            @Positive int arriveFrames,
+            @NotNull Duration leaveTimeout,
+            boolean greetGuests,
+            @NotBlank String guestGreeting,
+            @NotNull Duration greetCooldown,
+            int threads) {
     }
 }

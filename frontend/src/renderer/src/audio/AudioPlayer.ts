@@ -4,6 +4,8 @@
  */
 export class AudioPlayer {
   private readonly ctx = new AudioContext()
+  private readonly analyser: AnalyserNode
+  private readonly levelBuffer: Float32Array<ArrayBuffer>
   private turnId = -1
   private cancelledUpTo = -1
   private nextStart = 0
@@ -17,6 +19,23 @@ export class AudioPlayer {
   /** Wird gerufen, wenn alles Audio einer Runde abgespielt ist. */
   onDrained: (turnId: number) => void = () => {}
   onPlayingChange: (playing: boolean) => void = () => {}
+
+  constructor() {
+    // Alles läuft über einen Analyser, damit die Visualisierung zur Stimme pulsieren kann.
+    this.analyser = this.ctx.createAnalyser()
+    this.analyser.fftSize = 512
+    this.analyser.connect(this.ctx.destination)
+    this.levelBuffer = new Float32Array(this.analyser.fftSize)
+  }
+
+  /** Aktueller Ausgabepegel (0..1). */
+  level(): number {
+    if (this.sources.size === 0) return 0
+    this.analyser.getFloatTimeDomainData(this.levelBuffer)
+    let sum = 0
+    for (let i = 0; i < this.levelBuffer.length; i++) sum += this.levelBuffer[i] * this.levelBuffer[i]
+    return Math.min(1, Math.sqrt(sum / this.levelBuffer.length) * 4)
+  }
 
   get playing(): boolean {
     return this.sources.size > 0 || this.pendingDecodes > 0
@@ -78,7 +97,7 @@ export class AudioPlayer {
   private play(buffer: AudioBuffer): void {
     const source = this.ctx.createBufferSource()
     source.buffer = buffer
-    source.connect(this.ctx.destination)
+    source.connect(this.analyser)
     const start = Math.max(this.ctx.currentTime + 0.02, this.nextStart)
     source.start(start)
     this.nextStart = start + buffer.duration

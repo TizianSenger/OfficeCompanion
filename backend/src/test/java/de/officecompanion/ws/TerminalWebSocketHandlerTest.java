@@ -68,7 +68,7 @@ class TerminalWebSocketHandlerTest {
             assertThat(next().get("type").asText()).isEqualTo("welcome");
             JsonNode services = next();
             assertThat(services.get("type").asText()).isEqualTo("services");
-            assertThat(services.get("services")).hasSize(3);
+            assertThat(services.get("services")).hasSize(4); // llm, stt, tts, face
             assertThat(next().get("dialogState").asText()).isEqualTo("IDLE");
 
             session.sendMessage(new TextMessage("{\"type\":\"ping\",\"ts\":42}"));

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { AiCore } from './components/AiCore'
 
 const PHASE_TITLE: Record<BootStatus['phase'], string> = {
   setup: 'Einrichtung',
-  backend: 'Starte Backend',
+  backend: 'Systemstart',
   ready: 'Bereit',
   error: 'Start fehlgeschlagen'
 }
@@ -33,21 +34,30 @@ export function BootScreen({ status }: { status: BootStatus }) {
     logEnd.current?.scrollIntoView()
   }, [status.log.length])
 
+  // Fortschritt grob schätzen: wächst mit jeder Meldung, nähert sich 1
+  const progress = status.phase === 'error' ? 0.3 : 1 - Math.exp(-(status.log.length + 3) / 25)
+
   return (
     <div className="boot">
-      <div className="boot-card">
-        <h1>OfficeCompanion</h1>
+      <div className="boot-core">
+        <AiCore mode={status.phase === 'error' ? 'OFFLINE' : 'BOOT'} gaze={null} progress={progress} />
+      </div>
+      <div className="boot-text">
+        <h1 className="glitch" data-text="OFFICE//COMPANION">
+          OFFICE<span>//</span>COMPANION
+        </h1>
         <h2 className={status.phase === 'error' ? 'error' : ''}>{PHASE_TITLE[status.phase]}</h2>
-        <p>{status.message}</p>
-        {status.phase !== 'error' && <div className="spinner" />}
+        <p className="boot-message">{status.message}</p>
         {status.log.length > 0 && (
           <pre className="boot-log">
-            {status.log.slice(-60).join('\n')}
+            {status.log.slice(-40).join('\n')}
             <div ref={logEnd} />
           </pre>
         )}
         {status.phase === 'error' && (
-          <button onClick={() => void window.officeCompanion?.boot.retry()}>Erneut versuchen</button>
+          <button className="neon-button" onClick={() => void window.officeCompanion?.boot.retry()}>
+            Erneut versuchen
+          </button>
         )}
       </div>
     </div>

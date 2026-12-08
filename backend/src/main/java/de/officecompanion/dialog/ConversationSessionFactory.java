@@ -35,7 +35,8 @@ public class ConversationSessionFactory {
     }
 
     public ConversationSession create(ClientSink sink) {
-        return new ConversationSession(stt, llm, tts, prompts, supervisor::isReady, props.conversation(), scheduler, sink);
+        return new ConversationSession(stt, llm, tts, prompts, supervisor::isReady, props.conversation(), props.face(),
+                scheduler, sink);
     }
 
     @PreDestroy

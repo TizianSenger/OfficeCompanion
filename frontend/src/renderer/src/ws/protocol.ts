@@ -8,7 +8,7 @@ export type DialogState = 'IDLE' | 'GREETING' | 'CONVERSATION' | 'ENROLLMENT' | 
 export type Activity = 'IDLE' | 'LISTENING' | 'THINKING' | 'SPEAKING'
 
 export interface ServiceStatus {
-  name: 'llm' | 'stt' | 'tts'
+  name: 'llm' | 'stt' | 'tts' | 'face'
   state: 'STARTING' | 'READY' | 'ERROR'
   detail: string
 }
@@ -21,6 +21,7 @@ export type ClientMessage =
   | { type: 'playback_done'; turnId: number }
   | { type: 'cancel' }
   | { type: 'reset_conversation' }
+  | { type: 'camera'; on: boolean }
 
 export type ServerMessage =
   | { type: 'welcome'; sessionId: string; serverVersion: string }
@@ -39,7 +40,19 @@ export type ServerMessage =
       firstAudioMs?: number
       totalMs?: number
     }
+  | { type: 'faces'; faces: FaceBox[]; ms: number }
+  | { type: 'presence'; present: boolean; label: string | null; known: boolean }
   | { type: 'error'; message: string }
+
+/** Gesicht im Kamerabild, Koordinaten relativ (0..1) zum unverspiegelten Bild. */
+export interface FaceBox {
+  x: number
+  y: number
+  w: number
+  h: number
+  label: string
+  known: boolean
+}
 
 /** Erstes Byte jeder Binärnachricht. */
 export const BinaryFrameType = {

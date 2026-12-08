@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import de.officecompanion.dialog.ClientSink;
 import de.officecompanion.dialog.ConversationSession;
 import de.officecompanion.dialog.ConversationSessionFactory;
+import de.officecompanion.face.FaceService;
+import de.officecompanion.face.Identity;
+import de.officecompanion.face.VisionSession;
 import de.officecompanion.process.ServiceStatusChanged;
 import de.officecompanion.process.ServiceSupervisor;
 import de.officecompanion.ws.protocol.BinaryFrameType;
@@ -30,20 +33,22 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 public class TerminalWebSocketHandler extends TextWebSocketHandler {
 
     private static final Logger log = LoggerFactory.getLogger(TerminalWebSocketHandler.class);
-    private static final String SERVER_VERSION = "0.2.0";
+    private static final String SERVER_VERSION = "0.3.0";
     private static final int SEND_TIME_LIMIT_MS = 10_000;
     private static final int SEND_BUFFER_LIMIT_BYTES = 16 * 1024 * 1024;
 
     private final ObjectMapper objectMapper;
     private final ConversationSessionFactory conversations;
     private final ServiceSupervisor supervisor;
+    private final FaceService faces;
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
 
-    private record Connection(WebSocketSession socket, ConversationSession conversation) {
+    private record Connection(WebSocketSession socket, ConversationSession conversation, VisionSession vision) {
     }
 
     public TerminalWebSocketHandler(ObjectMapper objectMapper, ConversationSessionFactory conversations,
-                                    ServiceSupervisor supervisor) {
+                                    ServiceSupervisor supervisor, FaceService faces) {
+        this.faces = faces;
         this.objectMapper = objectMapper;
         this.conversations = conversations;
         this.supervisor = supervisor;
@@ -64,7 +69,28 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
                 TerminalWebSocketHandler.this.sendAudio(socket, turnId, wav);
             }
         });
-        connections.put(session.getId(), new Connection(socket, conversation));
+        var vision = new VisionSession(faces, new VisionSession.Listener() {
+            @Override
+            public void send(ServerMessage message) {
+                TerminalWebSocketHandler.this.send(socket, message);
+            }
+
+            @Override
+            public void onArrived(Identity identity) {
+                conversation.onPersonArrived(identity);
+            }
+
+            @Override
+            public void onLeft() {
+                conversation.onPersonLeft();
+            }
+
+            @Override
+            public void onIdentityChanged(Identity identity) {
+                conversation.onPersonChanged(identity);
+            }
+        });
+        connections.put(session.getId(), new Connection(socket, conversation, vision));
         log.info("Frontend verbunden (Sitzung {})", session.getId());
     }
 
@@ -94,6 +120,12 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
             case ClientMessage.PlaybackDone done -> c.conversation().onPlaybackDone(done.turnId());
             case ClientMessage.Cancel ignored -> c.conversation().onCancel();
             case ClientMessage.ResetConversation ignored -> c.conversation().onReset();
+            case ClientMessage.Camera camera -> {
+                c.vision().onCamera(camera.on());
+                if (!camera.on()) {
+                    c.conversation().onCameraOff();
+                }
+            }
         }
     }
 
@@ -117,8 +149,12 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
                 payload.get(pcm);
                 c.conversation().onUtterance(pcm);
             }
-            // Kamerabilder ab Schritt 3; bis dahin sofort verworfen.
-            case VIDEO_FRAME, TTS_AUDIO -> {
+            case VIDEO_FRAME -> {
+                byte[] jpeg = new byte[payload.remaining()];
+                payload.get(jpeg);
+                c.vision().onFrame(jpeg);
+            }
+            case TTS_AUDIO -> {
             }
         }
     }
@@ -127,6 +163,7 @@ public class TerminalWebSocketHandler extends TextWebSocketHandler {
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         Connection c = connections.remove(session.getId());
         if (c != null) {
+            c.vision().close();
             c.conversation().close();
         }
         log.info("Frontend getrennt (Sitzung {}, {})", session.getId(), status);

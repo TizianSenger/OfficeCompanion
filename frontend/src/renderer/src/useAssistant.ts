@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AudioPlayer } from './audio/AudioPlayer'
+import { levels } from './audio/levels'
+import { useCamera } from './camera/useCamera'
 import { VoiceInput } from './audio/VoiceInput'
 import { BackendClient, type ConnectionState } from './ws/BackendClient'
 import {
   BinaryFrameType,
   type Activity,
   type DialogState,
+  type FaceBox,
   type ServerMessage,
   type ServiceStatus
 } from './ws/protocol'
@@ -31,6 +34,12 @@ export interface TurnMetrics {
 
 export type MicState = 'off' | 'starting' | 'on' | 'error'
 
+export interface PresenceInfo {
+  present: boolean
+  label: string | null
+  known: boolean
+}
+
 let entryCounter = 0
 const nextId = () => `e${++entryCounter}`
 
@@ -51,6 +60,14 @@ export function useAssistant() {
   const [micMuted, setMicMuted] = useState(false)
   const [bargeIn, setBargeInState] = useState(() => localStorage.getItem(BARGE_IN_KEY) === 'true')
   const [playing, setPlaying] = useState(false)
+  const [faces, setFaces] = useState<FaceBox[]>([])
+  const [faceMs, setFaceMs] = useState<number | null>(null)
+  const [presence, setPresence] = useState<PresenceInfo>({ present: false, label: null, known: false })
+  const camera = useCamera(client, connection)
+
+  useEffect(() => {
+    levels.speaker = () => player.level()
+  }, [player])
 
   const bargeInRef = useRef(bargeIn)
   bargeInRef.current = bargeIn
@@ -101,6 +118,13 @@ export function useAssistant() {
           break
         case 'metrics':
           setMetrics(msg)
+          break
+        case 'faces':
+          setFaces(msg.faces)
+          setFaceMs(msg.ms)
+          break
+        case 'presence':
+          setPresence({ present: msg.present, label: msg.label, known: msg.known })
           break
         case 'error':
           setChat((c) => [...c, { id: nextId(), role: 'system', text: msg.message }])
@@ -223,6 +247,10 @@ export function useAssistant() {
     reset,
     toggleMute,
     setBargeIn,
+    faces: camera.state === 'on' ? faces : [],
+    faceMs,
+    presence,
+    camera,
     retryMic: startMic
   }
 }

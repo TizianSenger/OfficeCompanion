@@ -1,4 +1,5 @@
 import { MicVAD } from '@ricky0123/vad-web'
+import { levels } from './levels'
 
 export interface VoiceInputEvents {
   /** Sicher erkannte Sprache (nach minSpeechMs) – Grundlage fürs Unterbrechen. */
@@ -42,6 +43,13 @@ export class VoiceInput {
             autoGainControl: true
           }
         }),
+      onFrameProcessed: (_probs, frame) => {
+        // Pegel fürs Visualisieren (RMS, etwas verstärkt)
+        let sum = 0
+        for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i]
+        const rms = Math.sqrt(sum / Math.max(1, frame.length))
+        levels.mic = Math.min(1, rms * 6)
+      },
       onSpeechRealStart: events.onSpeechStart,
       onSpeechEnd: (audio) => events.onUtterance(floatTo16BitPcm(audio)),
       onVADMisfire: events.onMisfire,

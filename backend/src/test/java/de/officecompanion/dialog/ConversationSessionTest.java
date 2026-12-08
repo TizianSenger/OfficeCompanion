@@ -53,7 +53,7 @@ class ConversationSessionTest {
     private ConversationSession session(LlmClient llm, String sttResult, Duration idle) {
         session = new ConversationSession(pcm -> sttResult, llm, tts,
                 new PromptBuilder(TestConfigs.assistantProps()), name -> true,
-                TestConfigs.conversation(idle), Executors.newSingleThreadScheduledExecutor(), sink);
+                TestConfigs.conversation(idle), TestConfigs.face(), Executors.newSingleThreadScheduledExecutor(), sink);
         return session;
     }
 
@@ -156,7 +156,7 @@ class ConversationSessionTest {
         };
         var texts = new java.util.ArrayDeque<>(List.of("Wie wird das Wetter", "morgen in Berlin?"));
         session = new ConversationSession(pcm -> texts.poll(), slow, tts, new PromptBuilder(TestConfigs.assistantProps()),
-                name -> true, TestConfigs.conversation(Duration.ofMinutes(1)), Executors.newSingleThreadScheduledExecutor(), sink);
+                name -> true, TestConfigs.conversation(Duration.ofMinutes(1)), TestConfigs.face(), Executors.newSingleThreadScheduledExecutor(), sink);
 
         session.onUtterance(new byte[32_000]);
         assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
@@ -167,6 +167,59 @@ class ConversationSessionTest {
         assertThat(of(ServerMessage.StopAudio.class)).extracting(ServerMessage.StopAudio::turnId).containsExactly(1);
         assertThat(prompts.get(1).getLast().content()).isEqualTo("Wie wird das Wetter morgen in Berlin?");
         assertThat(audioTurns).containsOnly(2);
+    }
+
+    @Test
+    void guestIsGreetedOnceAndGuestHintGoesIntoPrompt() {
+        var s = session(scripted("Gern."), "x", Duration.ofMinutes(1));
+        s.onPersonArrived(de.officecompanion.face.Identity.GUEST);
+        await().atMost(5, TimeUnit.SECONDS).until(() -> !of(ServerMessage.TtsEnd.class).isEmpty());
+        assertThat(spoken).containsExactly("Hallo Gast!");
+        assertThat(of(ServerMessage.Status.class)).extracting(ServerMessage.Status::dialogState).contains(DialogState.GREETING);
+        s.onPlaybackDone(1);
+
+        s.onPersonLeft();
+        s.onPersonArrived(de.officecompanion.face.Identity.GUEST); // innerhalb der Wartezeit: keine zweite Begrüßung
+        s.onUserText("Hilfst du mir?");
+        await().atMost(5, TimeUnit.SECONDS).until(() -> of(ServerMessage.TtsEnd.class).size() == 2);
+        assertThat(spoken).containsExactly("Hallo Gast!", "Gern.");
+        assertThat(prompts.getLast().getFirst().content()).contains("Gast");
+    }
+
+    @Test
+    void personLeavingCancelsAnswerAndForgetsHistory() throws Exception {
+        var started = new CountDownLatch(1);
+        LlmClient slow = new LlmClient() {
+            public void warmUp() {
+            }
+
+            public String streamChat(List<ChatMessage> msgs, java.util.function.Consumer<String> onDelta,
+                                     de.officecompanion.llm.CancelToken cancel) throws Exception {
+                prompts.add(msgs);
+                if (prompts.size() == 1) {
+                    onDelta.accept("Erster Satz. ");
+                    return "Erster Satz.";
+                }
+                started.countDown();
+                while (!cancel.isCancelled()) {
+                    Thread.sleep(10);
+                }
+                return "";
+            }
+        };
+        var s = session(slow, "x", Duration.ofMinutes(1));
+        s.onUserText("Frage eins");
+        await().atMost(5, TimeUnit.SECONDS).until(() -> !of(ServerMessage.TtsEnd.class).isEmpty());
+        s.onUserText("Frage zwei");
+        assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+
+        s.onPersonLeft();
+        await().atMost(5, TimeUnit.SECONDS).until(() -> s.status().dialogState() == DialogState.IDLE);
+        assertThat(of(ServerMessage.StopAudio.class)).extracting(ServerMessage.StopAudio::turnId).contains(2);
+
+        s.onUserText("Neue Person");
+        await().atMost(5, TimeUnit.SECONDS).until(() -> prompts.size() == 3);
+        assertThat(prompts.get(2)).hasSize(2); // System + neue Frage: nichts vom vorherigen Gespräch
     }
 
     @Test

@@ -23,6 +23,11 @@ public final class TestConfigs {
         return new OfficeCompanionProperties.Conversation(10, idle);
     }
 
+    public static OfficeCompanionProperties.Face face() {
+        return new OfficeCompanionProperties.Face(true, "det.onnx", "rec.onnx", 320, 0.5f, 0.4f, 60,
+                Duration.ofSeconds(3), 2, Duration.ofSeconds(6), true, "Hallo Gast!", Duration.ofMinutes(2), 0);
+    }
+
     public static OfficeCompanionProperties.Assistant assistant() {
         return new OfficeCompanionProperties.Assistant("Companion", "Du bist {name}. Zeit: {datetime}.");
     }
@@ -30,6 +35,6 @@ public final class TestConfigs {
     /** Vollständige Properties mit Test-Assistent (für Komponenten, die das Ganze erwarten). */
     public static OfficeCompanionProperties assistantProps() {
         return new OfficeCompanionProperties(".", llm(URI.create("http://127.0.0.1:1"), "ollama"),
-                stt(URI.create("http://127.0.0.1:1")), null, conversation(Duration.ofMinutes(1)), assistant());
+                stt(URI.create("http://127.0.0.1:1")), null, conversation(Duration.ofMinutes(1)), assistant(), face());
     }
 }

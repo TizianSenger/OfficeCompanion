@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
 import { app, BrowserWindow, ipcMain, protocol, session } from 'electron'
 import { BackendProcess, isBackendUp } from './backend'
@@ -134,6 +134,17 @@ function createWindow(): void {
 
   if (DEV_URL) void mainWindow.loadURL(DEV_URL)
   else void mainWindow.loadURL(`${APP_ORIGIN}/index.html`)
+
+  // Nur für Entwicklung/Tests: Bildschirmfotos nur vom App-Fenster, z. B. OC_SCREENSHOT=C:\tmp\shot (→ shot-1.png …)
+  const shot = process.env['OC_SCREENSHOT']
+  if (shot && !app.isPackaged) {
+    const delays = (process.env['OC_SCREENSHOT_AT'] ?? '20000').split(',').map(Number)
+    delays.forEach((ms, i) =>
+      setTimeout(() => {
+        void mainWindow?.webContents.capturePage().then((img) => writeFile(`${shot}-${i + 1}.png`, img.toPNG()))
+      }, ms)
+    )
+  }
 }
 
 // ---- Startablauf: Einrichtung → Backend → bereit ----------------------------------------

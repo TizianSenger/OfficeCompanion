@@ -20,6 +20,8 @@ import java.util.List;
         @JsonSubTypes.Type(value = ServerMessage.TtsEnd.class, name = "tts_end"),
         @JsonSubTypes.Type(value = ServerMessage.StopAudio.class, name = "stop_audio"),
         @JsonSubTypes.Type(value = ServerMessage.Metrics.class, name = "metrics"),
+        @JsonSubTypes.Type(value = ServerMessage.Faces.class, name = "faces"),
+        @JsonSubTypes.Type(value = ServerMessage.Presence.class, name = "presence"),
         @JsonSubTypes.Type(value = ServerMessage.Error.class, name = "error")
 })
 public sealed interface ServerMessage {
@@ -61,6 +63,20 @@ public sealed interface ServerMessage {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Metrics(int turnId, Long sttMs, Long llmFirstTokenMs, Long firstAudioMs, Long totalMs)
             implements ServerMessage {
+    }
+
+    /**
+     * Gesichter im zuletzt ausgewerteten Kamerabild (Koordinaten relativ, 0..1) und die Rechenzeit.
+     * Das erste Gesicht ist das Hauptgesicht.
+     */
+    record Faces(List<FaceBox> faces, long ms) implements ServerMessage {
+    }
+
+    record FaceBox(float x, float y, float w, float h, String label, boolean known) {
+    }
+
+    /** Steht jemand vor dem Terminal? (Nur der aktuelle Zustand, keine Historie.) */
+    record Presence(boolean present, String label, boolean known) implements ServerMessage {
     }
 
     record Error(String message) implements ServerMessage {

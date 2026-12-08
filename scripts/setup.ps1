@@ -194,6 +194,33 @@ if ((Test-Path $voiceFile) -and (Test-Path "$voiceFile.json")) {
     Save-CheckedDownload -Url $json.Url -File "$voiceFile.json" -What "Stimme $voice (Konfiguration)"
 }
 
+# ---- Gesichtserkennung: SCRFD + ArcFace (InsightFace buffalo_l) ------------------------------
+Write-Step 'Gesichtserkennung: SCRFD + ArcFace'
+$faceDir = Join-Path $models 'face'
+# Aus dem Archiv werden nur Detektor und Merkmalsmodell gebraucht (keine Alters-/Geschlechtsschätzung).
+$faceModels = [ordered]@{
+    'det_10g.onnx'   = '5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91'
+    'w600k_r50.onnx' = '4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43'
+}
+$missing = @($faceModels.Keys | Where-Object { -not (Test-Path (Join-Path $faceDir $_)) })
+if (-not $missing) {
+    Write-Ok 'Gesichtsmodelle vorhanden'
+} else {
+    $zip = Join-Path $downloads 'buffalo_l.zip'
+    Save-CheckedDownload -Url 'https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip' -File $zip `
+        -Sha256 '80ffe37d8a5940d59a7384c201a2a38d4741f2f3c51eef46ebb28218a7b0ca2f' -Size 288621354 -What 'InsightFace buffalo_l'
+    New-Item -ItemType Directory -Force $faceDir | Out-Null
+    $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    & $tar -xf $zip -C $faceDir @($faceModels.Keys)
+    if ($LASTEXITCODE -ne 0) { throw 'Entpacken der Gesichtsmodelle fehlgeschlagen.' }
+    foreach ($name in $faceModels.Keys) {
+        $file = Join-Path $faceDir $name
+        if ((Get-Sha256 $file) -ne $faceModels[$name]) { Remove-Item $file -Force; throw "Prüfsumme von $name stimmt nicht." }
+    }
+    Remove-Item $zip -Force
+    Write-Ok 'Gesichtsmodelle installiert'
+}
+
 # ---- LLM: Ollama ------------------------------------------------------------------------------
 $provider = "$(Get-Setting $config $defaults 'llm.provider')"
 $llmUrl = "$(Get-Setting $config $defaults 'llm.base-url')".TrimEnd('/')

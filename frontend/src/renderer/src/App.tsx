@@ -1,40 +1,63 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { BootScreen, useBootStatus } from './BootScreen'
+import { AiCore, type CoreMode } from './components/AiCore'
+import { CameraPanel } from './components/CameraPanel'
+import { Starfield } from './components/Starfield'
 import { useAssistant } from './useAssistant'
-import type { Activity, ServiceStatus } from './ws/protocol'
+import type { Activity, DialogState, ServiceStatus } from './ws/protocol'
 
 const ACTIVITY_LABEL: Record<Activity, string> = {
   IDLE: 'Bereit',
-  LISTENING: 'Hört zu …',
-  THINKING: 'Denkt nach …',
-  SPEAKING: 'Spricht …'
+  LISTENING: 'Hört zu',
+  THINKING: 'Denkt nach',
+  SPEAKING: 'Spricht'
 }
 
-const CONNECTION_LABEL = {
-  connecting: 'Verbinde …',
-  open: 'Backend verbunden',
-  closed: 'Backend nicht erreichbar'
-} as const
+const DIALOG_LABEL: Record<DialogState, string> = {
+  IDLE: 'Wartet',
+  GREETING: 'Begrüßung',
+  CONVERSATION: 'Im Gespräch',
+  ENROLLMENT: 'Kennenlernen',
+  FORGET: 'Vergessen'
+}
 
 const SERVICE_LABEL: Record<ServiceStatus['name'], string> = {
   llm: 'Sprachmodell',
   stt: 'Spracherkennung',
-  tts: 'Sprachausgabe'
+  tts: 'Sprachausgabe',
+  face: 'Gesichtserkennung'
 }
 
 export function App() {
   const bootStatus = useBootStatus()
-  if (bootStatus.phase !== 'ready') return <BootScreen status={bootStatus} />
-  return <Terminal />
+  return (
+    <>
+      <Starfield />
+      <div className="grid-floor" />
+      <div className="scanlines" />
+      {bootStatus.phase === 'ready' ? <Terminal /> : <BootScreen status={bootStatus} />}
+    </>
+  )
+}
+
+function Clock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  return (
+    <span className="clock mono">
+      {now.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })}{' '}
+      {now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}
+    </span>
+  )
 }
 
 function Terminal() {
   const a = useAssistant()
   const [input, setInput] = useState('')
   const chatEnd = useRef<HTMLDivElement>(null)
-
-  // Kamera wird erst in Schritt 3 eingeschaltet.
-  const cameraActive = false
 
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ behavior: 'smooth' })
@@ -48,113 +71,145 @@ function Terminal() {
     setInput('')
   }
 
+  const cameraOn = a.camera.state === 'on'
+  const micOn = a.micState === 'on' && !a.micMuted
   const busy = a.activity === 'THINKING' || a.activity === 'SPEAKING' || a.playing
+  const mode: CoreMode = a.connection !== 'open' ? 'OFFLINE' : a.activity
+
+  // Die KI schaut zum Hauptgesicht (Bild ist gespiegelt dargestellt)
+  const primary = a.faces[0]
+  const gaze = useMemo(
+    () => (primary ? { x: (0.5 - (primary.x + primary.w / 2)) * 2, y: (primary.y + primary.h / 2 - 0.5) * 2 } : null),
+    [primary]
+  )
+
+  // Untertitel: letzte Äußerung bzw. Antwort
+  const lastAssistant = [...a.chat].reverse().find((m) => m.role === 'assistant')
+  const lastUser = [...a.chat].reverse().find((m) => m.role === 'user')
+  const caption = a.activity === 'SPEAKING' || a.activity === 'IDLE' ? lastAssistant?.text : lastUser?.text
 
   return (
     <div className="app">
       <header className="topbar">
-        <h1>OfficeCompanion</h1>
+        <div className="brand">
+          <span className="brand-mark" />
+          <h1 className="glitch" data-text="OFFICE//COMPANION">
+            OFFICE<span>//</span>COMPANION
+          </h1>
+        </div>
         <div className="topbar-right">
-          <span className={`indicator ${a.micState === 'on' && !a.micMuted ? 'mic-on' : 'off'}`}>
+          <span className={`indicator ${micOn ? 'mic-on' : 'off'}`}>
             <span className="dot" />
-            {a.micState === 'on' ? (a.micMuted ? 'Mikrofon stumm' : 'Mikrofon aktiv') : 'Mikrofon aus'}
+            {micOn ? 'Mikrofon aktiv' : a.micMuted ? 'Mikrofon stumm' : 'Mikrofon aus'}
           </span>
-          <span className={`indicator ${cameraActive ? 'camera-on' : 'off'}`}>
+          <span className={`indicator ${cameraOn ? 'camera-on' : 'off'}`}>
             <span className="dot" />
-            {cameraActive ? 'Kamera aktiv' : 'Kamera aus'}
+            {cameraOn ? 'Kamera aktiv' : 'Kamera aus'}
           </span>
-          <span className={`connection ${a.connection}`}>{CONNECTION_LABEL[a.connection]}</span>
+          <span className={`indicator link ${a.connection}`}>
+            <span className="dot" />
+            {a.connection === 'open' ? 'Verbunden' : a.connection === 'connecting' ? 'Verbinde …' : 'Offline'}
+          </span>
+          <Clock />
         </div>
       </header>
 
       <main className="layout">
-        <section className="left">
-          <div className="camera-view">
-            <span>Kamerabild folgt in Schritt 3</span>
+        <section className="stage">
+          <AiCore mode={mode} gaze={gaze} />
+          <div className={`stage-status activity-${a.activity.toLowerCase()}`}>
+            <span className="status-label">{a.connection === 'open' ? ACTIVITY_LABEL[a.activity] : 'Offline'}</span>
+            <span className="status-sub mono">
+              {a.presence.present ? (a.presence.known ? a.presence.label : 'Gast erkannt') : 'Niemand im Bild'} ·{' '}
+              {DIALOG_LABEL[a.dialogState]}
+            </span>
           </div>
-          <div className="card person">
-            <h2>Person</h2>
-            <p className="muted">Niemand erkannt</p>
-          </div>
-          <div className="card services">
-            <h2>Dienste</h2>
-            {a.services.length === 0 && <p className="muted">–</p>}
-            {a.services.map((s) => (
-              <div key={s.name} className={`service ${s.state.toLowerCase()}`} title={s.detail}>
-                <span className="dot" />
-                <span className="service-name">{SERVICE_LABEL[s.name] ?? s.name}</span>
-                <span className="service-detail">{s.detail}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="right">
-          <div className={`card status activity-${a.activity.toLowerCase()}`}>
-            <div>
-              <span className="status-label">{ACTIVITY_LABEL[a.activity]}</span>
-              <span className="muted status-sub">Dialog: {a.dialogState}</span>
-            </div>
-            <div className="status-actions">
-              {busy && (
-                <button className="secondary" onClick={a.cancel}>
-                  Stopp
-                </button>
-              )}
-              <button className="secondary" onClick={a.toggleMute} disabled={a.micState !== 'on'}>
-                {a.micMuted ? 'Mikrofon an' : 'Stumm'}
+          <p className="caption">{caption ?? 'Sprich mich einfach an.'}</p>
+          <div className="stage-actions">
+            {busy && (
+              <button className="neon-button danger" onClick={a.cancel}>
+                Stopp
               </button>
-            </div>
+            )}
+            <button className="neon-button" onClick={a.toggleMute} disabled={a.micState !== 'on'}>
+              {a.micMuted ? 'Mikrofon an' : 'Stumm'}
+            </button>
           </div>
-
           {a.micState === 'error' && (
-            <div className="card warning">
-              Mikrofon konnte nicht gestartet werden: {a.micError}{' '}
-              <button className="secondary" onClick={() => void a.retryMic()}>
-                Erneut versuchen
+            <div className="warning">
+              Mikrofon nicht verfügbar: {a.micError}{' '}
+              <button className="chip-button" onClick={() => void a.retryMic()}>
+                Erneut
               </button>
             </div>
           )}
-
-          <div className="card chat">
-            {a.chat.length === 0 && <p className="muted">Sprich einfach los – oder tippe unten eine Nachricht.</p>}
-            {a.chat.map((m) => (
-              <div key={m.id} className={`bubble ${m.role}${m.superseded ? ' superseded' : ''}`}>
-                {m.text}
-              </div>
-            ))}
-            <div ref={chatEnd} />
-          </div>
-
-          <div className="footer-row">
-            <label className="toggle">
-              <input type="checkbox" checked={a.bargeIn} onChange={(e) => a.setBargeIn(e.target.checked)} />
-              Unterbrechen erlauben
-            </label>
-            {a.metrics && (
-              <span className="metrics" title="Ab Eingang der Äußerung im Backend">
-                STT {a.metrics.sttMs ?? '–'} ms · LLM {a.metrics.llmFirstTokenMs ?? '–'} ms · erstes Audio{' '}
-                {a.metrics.firstAudioMs ?? '–'} ms
-              </span>
-            )}
-            <button className="link" onClick={a.reset}>
-              Gespräch zurücksetzen
-            </button>
-          </div>
-
-          <form className="input-row" onSubmit={onSubmit}>
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Nachricht tippen …"
-              disabled={a.connection !== 'open'}
-            />
-            <button type="submit" disabled={a.connection !== 'open' || !input.trim()}>
-              Senden
-            </button>
-          </form>
         </section>
+
+        <aside className="side">
+          <CameraPanel
+            attachVideo={a.camera.attachVideo}
+            state={a.camera.state}
+            error={a.camera.error}
+            enabled={a.camera.enabled}
+            setEnabled={a.camera.setEnabled}
+            faces={a.faces}
+            faceMs={a.faceMs}
+            presence={a.presence}
+          />
+
+          <section className="panel chat-panel">
+            <header className="panel-head">
+              <h2>Verlauf</h2>
+              <button className="chip-button" onClick={a.reset}>
+                Zurücksetzen
+              </button>
+            </header>
+            <div className="chat">
+              {a.chat.length === 0 && <p className="dim">Noch nichts gesagt.</p>}
+              {a.chat.map((m) => (
+                <div key={m.id} className={`bubble ${m.role}${m.superseded ? ' superseded' : ''}`}>
+                  {m.text}
+                </div>
+              ))}
+              <div ref={chatEnd} />
+            </div>
+            <form className="input-row" onSubmit={onSubmit}>
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Nachricht tippen …"
+                disabled={a.connection !== 'open'}
+              />
+              <button type="submit" className="neon-button" disabled={a.connection !== 'open' || !input.trim()}>
+                Senden
+              </button>
+            </form>
+          </section>
+        </aside>
       </main>
+
+      <footer className="statusbar">
+        <div className="services">
+          {a.services.map((s) => (
+            <span key={s.name} className={`service ${s.state.toLowerCase()}`} title={s.detail}>
+              <span className="dot" />
+              {SERVICE_LABEL[s.name] ?? s.name}
+            </span>
+          ))}
+        </div>
+        <div className="statusbar-right">
+          {a.metrics && (
+            <span className="mono dim" title="Ab Eingang der Äußerung im Backend">
+              STT {a.metrics.sttMs ?? '–'} · LLM {a.metrics.llmFirstTokenMs ?? '–'} · Audio {a.metrics.firstAudioMs ?? '–'} ms
+            </span>
+          )}
+          <label className="toggle">
+            <input type="checkbox" checked={a.bargeIn} onChange={(e) => a.setBargeIn(e.target.checked)} />
+            <span className="toggle-track" />
+            Unterbrechen erlauben
+          </label>
+        </div>
+      </footer>
     </div>
   )
 }

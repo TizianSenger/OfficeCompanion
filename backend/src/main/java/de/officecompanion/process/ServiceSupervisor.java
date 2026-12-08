@@ -2,6 +2,7 @@ package de.officecompanion.process;
 
 import de.officecompanion.config.LocalOnlyGuard;
 import de.officecompanion.config.OfficeCompanionProperties;
+import de.officecompanion.face.FaceService;
 import de.officecompanion.llm.LlmClient;
 import de.officecompanion.tts.TtsEngine;
 import jakarta.annotation.PreDestroy;
@@ -32,6 +33,7 @@ public class ServiceSupervisor {
     public static final String LLM = "llm";
     public static final String STT = "stt";
     public static final String TTS = "tts";
+    public static final String FACE = "face";
 
     private static final Logger log = LoggerFactory.getLogger(ServiceSupervisor.class);
 
@@ -39,6 +41,7 @@ public class ServiceSupervisor {
     private final HttpClient http;
     private final LlmClient llm;
     private final TtsEngine tts;
+    private final FaceService faces;
     private final ApplicationEventPublisher events;
     private final Map<String, ServiceStatus> status = new LinkedHashMap<>();
     private final List<ManagedProcess> processes = new CopyOnWriteArrayList<>();
@@ -46,13 +49,14 @@ public class ServiceSupervisor {
     private final boolean autostart;
 
     public ServiceSupervisor(OfficeCompanionProperties props, HttpClient http, LlmClient llm, TtsEngine tts,
-                             ApplicationEventPublisher events,
+                             FaceService faces, ApplicationEventPublisher events,
                              @Value("${officecompanion.services.autostart:true}") boolean autostart) {
         this.autostart = autostart;
         this.props = props;
         this.http = http;
         this.llm = llm;
         this.tts = tts;
+        this.faces = faces;
         this.events = events;
         LocalOnlyGuard.requireLocal("Der LLM-Server", props.llm().baseUrl());
         LocalOnlyGuard.requireLocal("Der STT-Server", props.stt().baseUrl());
@@ -61,6 +65,9 @@ public class ServiceSupervisor {
         status.put(LLM, new ServiceStatus(LLM, ServiceStatus.State.STARTING, props.llm().model()));
         status.put(STT, new ServiceStatus(STT, ServiceStatus.State.STARTING, "whisper.cpp"));
         status.put(TTS, new ServiceStatus(TTS, ServiceStatus.State.STARTING, tts.name()));
+        status.put(FACE, props.face().enabled()
+                ? new ServiceStatus(FACE, ServiceStatus.State.STARTING, "SCRFD + ArcFace")
+                : new ServiceStatus(FACE, ServiceStatus.State.ERROR, "abgeschaltet (face.enabled)"));
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -72,6 +79,9 @@ public class ServiceSupervisor {
         Thread.ofVirtual().name("start-llm").start(() -> run(LLM, this::startLlm));
         Thread.ofVirtual().name("start-stt").start(() -> run(STT, this::startStt));
         Thread.ofVirtual().name("start-tts").start(() -> run(TTS, this::startTts));
+        if (props.face().enabled()) {
+            Thread.ofVirtual().name("start-face").start(() -> run(FACE, faces::start));
+        }
     }
 
     public synchronized List<ServiceStatus> statuses() {

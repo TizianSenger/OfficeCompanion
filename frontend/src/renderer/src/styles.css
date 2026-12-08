@@ -1,16 +1,28 @@
-﻿:root {
-  --bg: #101418;
-  --panel: #1a2027;
-  --panel-2: #222a33;
-  --text: #e6ebf0;
-  --muted: #8a96a3;
-  --accent: #4ea1ff;
-  --ok: #3ccf91;
-  --warn: #f5b942;
-  --danger: #ff5c5c;
-  font-family: 'Segoe UI', system-ui, sans-serif;
+﻿/* ==========================================================================
+   OfficeCompanion – Space / Cyberpunk
+   Dunkel, Neon in Cyan, Blau und Violett, Glas-Panels mit abgeschrägten Ecken.
+   ========================================================================== */
+
+:root {
+  --bg-0: #03040b;
+  --bg-1: #070a1a;
+  --glass: rgba(14, 16, 44, 0.55);
+  --line: rgba(120, 140, 255, 0.22);
+  --line-strong: rgba(140, 160, 255, 0.45);
+  --text: #e4e8ff;
+  --dim: #8088b8;
+  --cyan: #22d3ee;
+  --blue: #60a5fa;
+  --violet: #a855f7;
+  --magenta: #ec4899;
+  --ok: #34f5c5;
+  --warn: #fbbf24;
+  --danger: #ff3d7f;
+  --mono: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+  --cut: 14px;
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
   color: var(--text);
-  background: var(--bg);
+  background: radial-gradient(ellipse at 30% 20%, #15124a 0%, var(--bg-1) 45%, var(--bg-0) 100%);
 }
 
 * {
@@ -22,398 +34,877 @@ body,
 #root {
   margin: 0;
   height: 100%;
+  overflow: hidden;
 }
 
-.app {
-  display: flex;
-  flex-direction: column;
+.mono {
+  font-family: var(--mono);
+}
+
+.dim {
+  color: var(--dim);
+}
+
+/* ---- Hintergrund: Sterne, Gitterboden, Scanlines --------------------------------- */
+
+.starfield {
+  position: fixed;
+  inset: 0;
+  width: 100%;
   height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.grid-floor {
+  position: fixed;
+  left: -50%;
+  right: -50%;
+  bottom: -10%;
+  height: 55%;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(168, 85, 247, 0.28) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(96, 165, 250, 0.22) 1px, transparent 1px);
+  background-size: 60px 60px;
+  transform: perspective(500px) rotateX(62deg);
+  transform-origin: bottom;
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent 55%);
+  animation: grid-move 6s linear infinite;
+  opacity: 0.5;
+}
+
+@keyframes grid-move {
+  to {
+    background-position: 0 60px, 0 0;
+  }
+}
+
+.scanlines {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px);
+  mix-blend-mode: overlay;
+}
+
+/* ---- Grundlayout ----------------------------------------------------------------- */
+
+.app {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+  animation: fade-in 0.8s ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 20px;
-  background: var(--panel);
-  border-bottom: 1px solid #2b333d;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(to bottom, rgba(10, 12, 36, 0.85), rgba(10, 12, 36, 0.35));
+  backdrop-filter: blur(8px);
 }
 
-.topbar h1 {
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.brand-mark {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--cyan);
+  transform: rotate(45deg);
+  box-shadow: 0 0 12px var(--cyan), inset 0 0 8px var(--violet);
+  animation: spin-slow 8s linear infinite;
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(405deg);
+  }
+}
+
+.topbar h1,
+.boot-text h1 {
   margin: 0;
+  font-family: var(--mono);
   font-size: 18px;
-  font-weight: 600;
+  letter-spacing: 0.28em;
+  font-weight: 700;
+  color: var(--text);
+  text-shadow: 0 0 10px rgba(96, 165, 250, 0.7);
+}
+
+.topbar h1 span,
+.boot-text h1 span {
+  color: var(--violet);
+}
+
+/* Glitch-Effekt fürs Logo */
+.glitch {
+  position: relative;
+}
+
+.glitch::before,
+.glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.glitch::before {
+  color: var(--cyan);
+  animation: glitch-a 7s infinite steps(1);
+}
+
+.glitch::after {
+  color: var(--magenta);
+  animation: glitch-b 7s infinite steps(1);
+}
+
+@keyframes glitch-a {
+  0%,
+  94%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+  95% {
+    opacity: 0.8;
+    transform: translate(-2px, -1px);
+    clip-path: inset(0 0 60% 0);
+  }
+  97% {
+    opacity: 0.8;
+    transform: translate(2px, 1px);
+    clip-path: inset(50% 0 10% 0);
+  }
+}
+
+@keyframes glitch-b {
+  0%,
+  94%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+  96% {
+    opacity: 0.8;
+    transform: translate(2px, 0);
+    clip-path: inset(30% 0 40% 0);
+  }
+  98% {
+    opacity: 0.8;
+    transform: translate(-2px, 1px);
+    clip-path: inset(70% 0 0 0);
+  }
 }
 
 .topbar-right {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
 }
 
+.clock {
+  margin-left: 8px;
+  color: var(--dim);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
+/* Statusanzeigen oben (Mikrofon, Kamera, Verbindung) */
 .indicator {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border-radius: 999px;
-  font-weight: 600;
-  font-size: 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid var(--line);
+  background: rgba(10, 12, 32, 0.6);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  color: var(--dim);
 }
 
 .indicator .dot {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: currentColor;
 }
 
+.indicator.mic-on {
+  color: var(--ok);
+  border-color: rgba(52, 245, 197, 0.5);
+}
+
+/* "Kamera aktiv" muss deutlich sichtbar sein */
 .indicator.camera-on {
-  background: rgba(255, 92, 92, 0.18);
+  color: #fff;
+  background: rgba(255, 61, 127, 0.22);
+  border-color: var(--danger);
+  box-shadow: 0 0 16px rgba(255, 61, 127, 0.45);
+}
+
+.indicator.camera-on .dot {
+  background: var(--danger);
+  box-shadow: 0 0 8px var(--danger);
+  animation: pulse 1.2s infinite;
+}
+
+.indicator.mic-on .dot {
+  animation: pulse 1.6s infinite;
+}
+
+.indicator.link.open {
+  color: var(--blue);
+}
+
+.indicator.link.closed {
   color: var(--danger);
-  border: 1px solid var(--danger);
-}
-
-.indicator.camera-on .dot, .indicator.mic-on .dot {
-  animation: pulse 1.4s infinite;
-}
-
-.indicator.off {
-  background: var(--panel-2);
-  color: var(--muted);
-  border: 1px solid #2b333d;
 }
 
 @keyframes pulse {
   50% {
-    opacity: 0.3;
+    opacity: 0.25;
   }
 }
 
-.connection {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.connection.open {
-  color: var(--ok);
-}
-
-.connection.closed {
-  color: var(--danger);
-}
-
 .layout {
-  flex: 1;
   display: grid;
-  grid-template-columns: 3fr 2fr;
-  gap: 16px;
-  padding: 16px;
+  grid-template-columns: minmax(0, 1.45fr) minmax(380px, 1fr);
+  gap: 20px;
+  padding: 20px 24px;
   min-height: 0;
 }
 
-.left,
-.right {
+/* ---- Bühne mit der KI ------------------------------------------------------------ */
+
+.stage {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  align-items: center;
   min-height: 0;
 }
 
-.camera-view {
+.ai-core {
+  display: block;
+  width: 100%;
   flex: 1;
-  border-radius: 12px;
-  background: #000;
+  min-height: 0;
+}
+
+.stage-status {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  aspect-ratio: 16 / 9;
-  max-height: 70vh;
-}
-
-.card {
-  background: var(--panel);
-  border-radius: 12px;
-  padding: 14px 16px;
-}
-
-.card h2 {
-  margin: 0 0 6px;
-  font-size: 14px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-
-.muted {
-  color: var(--muted);
-  margin: 0;
-}
-
-.status {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-left: 4px solid var(--muted);
+  gap: 4px;
+  margin-top: -10px;
 }
 
 .status-label {
-  font-size: 20px;
+  font-family: var(--mono);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--blue);
+  text-shadow: 0 0 18px currentColor;
+  transition: color 0.4s;
+}
+
+.activity-listening .status-label {
+  color: var(--cyan);
+}
+
+.activity-thinking .status-label {
+  color: var(--violet);
+  animation: flicker 1.4s infinite;
+}
+
+.activity-speaking .status-label {
+  color: #7dd3fc;
+}
+
+@keyframes flicker {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.status-sub {
+  font-size: 12px;
+  color: var(--dim);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.caption {
+  max-width: 760px;
+  min-height: 3em;
+  margin: 14px 0 8px;
+  text-align: center;
+  font-size: 18px;
+  line-height: 1.5;
+  color: #cdd5ff;
+  text-shadow: 0 0 12px rgba(96, 165, 250, 0.35);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.stage-actions {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.warning {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  background: rgba(255, 61, 127, 0.08);
+  font-size: 13px;
+}
+
+/* ---- Panels (Glas, abgeschrägte Ecken, Neonkante) --------------------------------- */
+
+.side {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 16px;
+  min-height: 0;
+}
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 14px 16px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--line);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  animation: panel-in 0.7s ease-out both;
+}
+
+.panel::before {
+  /* leuchtende Kante oben links */
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--cut);
+  width: 70px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--cyan), transparent);
+  box-shadow: 0 0 10px var(--cyan);
+}
+
+.panel::after {
+  content: '';
+  position: absolute;
+  right: var(--cut);
+  bottom: 0;
+  width: 70px;
+  height: 2px;
+  background: linear-gradient(270deg, var(--violet), transparent);
+  box-shadow: 0 0 10px var(--violet);
+}
+
+.chat-panel {
+  animation-delay: 0.15s;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--blue);
 }
 
-.status.activity-listening {
-  border-left-color: var(--ok);
+.panel-head h2::before {
+  content: '// ';
+  color: var(--violet);
 }
 
-.status.activity-thinking {
-  border-left-color: var(--warn);
+.panel-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.status.activity-speaking {
-  border-left-color: var(--accent);
+/* ---- Kamera ---------------------------------------------------------------------- */
+
+.camera-view {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  max-height: 34vh;
+  background: #02030a;
+  border: 1px solid var(--line);
+  overflow: hidden;
 }
+
+.camera-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  filter: saturate(0.85) contrast(1.05) hue-rotate(-8deg);
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+.camera-view.on .camera-video {
+  opacity: 1;
+}
+
+.face-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.face-overlay .face path {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 4px var(--cyan));
+}
+
+.face-overlay .face.known path {
+  stroke: var(--ok);
+  filter: drop-shadow(0 0 4px var(--ok));
+}
+
+.face-label {
+  position: absolute;
+  transform: translateY(4px);
+  padding: 2px 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #021018;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
+  transition: left 0.25s ease-out, top 0.25s ease-out;
+}
+
+.face-label.known {
+  background: var(--ok);
+}
+
+.camera-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 40px;
+  background: linear-gradient(to bottom, transparent, rgba(34, 211, 238, 0.12), transparent);
+  animation: camera-scan 3.5s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes camera-scan {
+  from {
+    top: -40px;
+  }
+  to {
+    top: 100%;
+  }
+}
+
+.camera-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: var(--dim);
+}
+
+.live-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  color: var(--danger);
+  text-shadow: 0 0 8px var(--danger);
+  animation: pulse 1.2s infinite;
+}
+
+.camera-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.presence {
+  font-family: var(--mono);
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+.presence.guest {
+  color: var(--cyan);
+}
+
+.presence.known {
+  color: var(--ok);
+}
+
+/* ---- Chat ------------------------------------------------------------------------ */
 
 .chat {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-height: 0;
+  padding-right: 4px;
+}
+
+.chat::-webkit-scrollbar {
+  width: 6px;
+}
+
+.chat::-webkit-scrollbar-thumb {
+  background: rgba(140, 160, 255, 0.3);
 }
 
 .bubble {
-  max-width: 85%;
+  max-width: 88%;
   padding: 8px 12px;
-  border-radius: 10px;
-  line-height: 1.4;
+  line-height: 1.45;
+  font-size: 14px;
   white-space: pre-wrap;
+  animation: bubble-in 0.3s ease-out;
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 .bubble.user {
   align-self: flex-end;
-  background: var(--accent);
-  color: #06121f;
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(96, 165, 250, 0.18));
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px);
 }
 
 .bubble.assistant {
   align-self: flex-start;
-  background: var(--panel-2);
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(96, 165, 250, 0.1));
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
 }
 
 .bubble.system {
   align-self: center;
+  font-size: 12px;
   color: var(--danger);
-  font-size: 13px;
+  font-family: var(--mono);
+}
+
+.bubble.superseded {
+  opacity: 0.45;
 }
 
 .input-row {
   display: flex;
   gap: 8px;
+  margin-top: 10px;
 }
 
 .input-row input {
   flex: 1;
   padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid #2b333d;
-  background: var(--panel);
-  color: var(--text);
-  font-size: 15px;
-}
-
-.input-row button {
-  padding: 10px 18px;
-  border-radius: 8px;
-  border: none;
-  background: var(--accent);
-  color: #06121f;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.input-row button:disabled,
-.input-row input:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.indicator.mic-on {
-  background: rgba(60, 207, 145, 0.15);
-  color: var(--ok);
-  border: 1px solid var(--ok);
-}
-
-.services .service {
-  display: grid;
-  grid-template-columns: 14px 130px 1fr;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
   font-size: 14px;
-}
-
-.services .dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-
-.services .ready .dot {
-  background: var(--ok);
-}
-
-.services .starting .dot {
-  background: var(--warn);
-  animation: pulse 1.4s infinite;
-}
-
-.services .error .dot {
-  background: var(--danger);
-}
-
-.service-detail {
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.services .error .service-detail {
-  color: var(--danger);
-  white-space: normal;
-}
-
-.status-sub {
-  display: block;
-  font-size: 13px;
-  margin-top: 2px;
-}
-
-.status-actions {
-  display: flex;
-  gap: 8px;
-}
-
-button.secondary {
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid #2b333d;
-  background: var(--panel-2);
   color: var(--text);
-  cursor: pointer;
+  background: rgba(4, 6, 20, 0.7);
+  border: 1px solid var(--line);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-button.secondary:disabled {
-  opacity: 0.5;
+.input-row input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
+}
+
+/* ---- Knöpfe ---------------------------------------------------------------------- */
+
+.neon-button {
+  padding: 9px 18px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text);
+  background: linear-gradient(135deg, rgba(96, 165, 250, 0.25), rgba(168, 85, 247, 0.25));
+  border: 1px solid var(--line-strong);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  cursor: pointer;
+  transition: box-shadow 0.2s, background 0.2s, transform 0.1s;
+}
+
+.neon-button:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(96, 165, 250, 0.45), rgba(168, 85, 247, 0.45));
+  box-shadow: 0 0 18px rgba(140, 120, 255, 0.55);
+}
+
+.neon-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.neon-button:disabled {
+  opacity: 0.4;
   cursor: default;
 }
 
-button.link {
-  background: none;
-  border: none;
-  color: var(--muted);
+.neon-button.danger {
+  background: linear-gradient(135deg, rgba(255, 61, 127, 0.3), rgba(168, 85, 247, 0.2));
+  border-color: rgba(255, 61, 127, 0.6);
+}
+
+.chip-button {
+  padding: 4px 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
   cursor: pointer;
-  text-decoration: underline;
-  font-size: 13px;
+  transition: color 0.2s, border-color 0.2s;
 }
 
-.warning {
-  border-left: 4px solid var(--danger);
-  color: var(--danger);
+.chip-button:hover {
+  color: var(--cyan);
+  border-color: var(--cyan);
 }
 
-.bubble.superseded {
-  opacity: 0.5;
-}
+/* ---- Statusleiste unten ---------------------------------------------------------- */
 
-.footer-row {
+.statusbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
-  color: var(--muted);
+  gap: 16px;
+  padding: 10px 24px;
+  border-top: 1px solid var(--line);
+  background: rgba(8, 10, 30, 0.7);
+  backdrop-filter: blur(8px);
+  font-size: 12px;
+}
+
+.services {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.service {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+  cursor: default;
+}
+
+.service .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dim);
+}
+
+.service.ready .dot {
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+
+.service.starting .dot {
+  background: var(--warn);
+  animation: pulse 1s infinite;
+}
+
+.service.error {
+  color: var(--danger);
+}
+
+.service.error .dot {
+  background: var(--danger);
+  box-shadow: 0 0 8px var(--danger);
+}
+
+.statusbar-right {
+  display: flex;
+  align-items: center;
+  gap: 18px;
 }
 
 .toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  color: var(--dim);
   cursor: pointer;
+  font-family: var(--mono);
+  letter-spacing: 0.06em;
 }
 
-.metrics {
-  font-variant-numeric: tabular-nums;
+.toggle input {
+  display: none;
 }
+
+.toggle-track {
+  position: relative;
+  width: 30px;
+  height: 14px;
+  border: 1px solid var(--line-strong);
+  background: rgba(4, 6, 20, 0.8);
+}
+
+.toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  background: var(--dim);
+  transition: transform 0.2s, background 0.2s;
+}
+
+.toggle input:checked + .toggle-track::after {
+  transform: translateX(16px);
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+}
+
+/* ---- Startbildschirm ------------------------------------------------------------- */
 
 .boot {
+  position: relative;
+  z-index: 1;
   height: 100%;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
+  gap: 24px;
+  padding: 40px;
+  animation: fade-in 0.8s ease-out;
 }
 
-.boot-card {
-  width: min(900px, 90vw);
-  background: var(--panel);
-  border-radius: 16px;
-  padding: 32px;
-  text-align: center;
+.boot-core {
+  height: min(70vh, 640px);
 }
 
-.boot-card h1 {
-  margin: 0 0 8px;
+.boot-core .ai-core {
+  height: 100%;
 }
 
-.boot-card h2 {
-  margin: 0 0 8px;
+.boot-text h2 {
+  margin: 16px 0 6px;
+  font-family: var(--mono);
   font-weight: 500;
-  color: var(--accent);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  text-shadow: 0 0 12px var(--cyan);
 }
 
-.boot-card h2.error {
+.boot-text h2.error {
   color: var(--danger);
+  text-shadow: 0 0 12px var(--danger);
+}
+
+.boot-message {
+  color: var(--dim);
 }
 
 .boot-log {
-  text-align: left;
-  background: #0b0e11;
-  border-radius: 8px;
-  padding: 12px;
-  max-height: 40vh;
+  max-height: 46vh;
   overflow: auto;
+  padding: 12px 14px;
+  font-family: var(--mono);
   font-size: 12px;
-  color: var(--muted);
+  line-height: 1.5;
   white-space: pre-wrap;
+  color: #9aa5e0;
+  background: rgba(4, 6, 20, 0.75);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--violet);
 }
 
-.boot-card button {
-  margin-top: 12px;
-  padding: 10px 18px;
-  border-radius: 8px;
-  border: none;
-  background: var(--accent);
-  color: #06121f;
-  font-weight: 600;
-  cursor: pointer;
+.boot-text .neon-button {
+  margin-top: 14px;
 }
 
-.spinner {
-  width: 28px;
-  height: 28px;
-  margin: 16px auto;
-  border: 3px solid var(--panel-2);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
