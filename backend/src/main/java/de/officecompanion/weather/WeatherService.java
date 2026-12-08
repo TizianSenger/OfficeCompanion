@@ -3,12 +3,14 @@ package de.officecompanion.weather;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.officecompanion.config.OfficeCompanionProperties;
+import de.officecompanion.stage.StageCard;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -102,26 +104,101 @@ public class WeatherService {
         return found;
     }
 
+    /** Ergebnis: Text für das Sprachmodell und Karte für die Bühne (null, wenn es nichts zu zeigen gibt). */
+    public record Report(String text, StageCard.Weather card) {
+    }
+
     /**
-     * Wetter jetzt und die nächsten Tage als kurzer Text für das LLM.
+     * Wetter jetzt, die nächsten Stunden und Tage.
      *
      * @param place Ort; leer = Standardort aus den Einstellungen
      */
-    public String report(String place) throws IOException, InterruptedException {
+    public Report report(String place) throws IOException, InterruptedException {
         String name = place == null || place.isBlank() ? defaultLocation() : place.strip();
         if (name.isEmpty()) {
-            return "No location given and no default location is set (Settings > Weather). Ask the person for a place.";
+            return new Report("No location given and no default location is set (Settings > Weather). "
+                    + "Ask the person for a place.", null);
         }
         Place p = resolve(name);
         URI uri = URI.create(String.format(Locale.ROOT,
                 "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
-                        + "&current=weather_code,temperature_2m,apparent_temperature,wind_speed_10m,relative_humidity_2m"
+                        + "&current=weather_code,temperature_2m,apparent_temperature,wind_speed_10m,relative_humidity_2m,is_day"
+                        + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day&forecast_hours=24"
                         + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
                         + "precipitation_sum,wind_speed_10m_max,sunrise,sunset"
                         + "&timezone=auto&forecast_days=%d", p.latitude(), p.longitude(), DAYS));
-        return format(p, read(uri));
+        JsonNode answer = read(uri);
+        return new Report(format(p, answer), card(p, answer));
     }
 
+    /** Die Wetterkarte für die Bühne (Smart-Display-Ansicht). */
+    static StageCard.Weather card(Place p, JsonNode answer) {
+        JsonNode now = answer.path("current");
+        JsonNode daily = answer.path("daily");
+        JsonNode hourly = answer.path("hourly");
+        boolean day = now.path("is_day").asInt(1) == 1;
+        int code = now.path("weather_code").asInt();
+        var current = new StageCard.Now(icon(code), day, describe(code), number(now.path("temperature_2m")),
+                number(now.path("apparent_temperature")), number(now.path("wind_speed_10m")),
+                now.path("relative_humidity_2m").isNumber() ? now.path("relative_humidity_2m").asInt() : null);
+        var hours = new ArrayList<StageCard.Hour>();
+        for (int i = 0; i < hourly.path("time").size(); i++) {
+            JsonNode rain = hourly.path("precipitation_probability").path(i);
+            hours.add(new StageCard.Hour(clock(hourly.path("time").path(i).asText(null)),
+                    icon(hourly.path("weather_code").path(i).asInt()), hourly.path("is_day").path(i).asInt(1) == 1,
+                    number(hourly.path("temperature_2m").path(i)), rain.isNumber() ? rain.asInt() : null));
+        }
+        var days = new ArrayList<StageCard.Day>();
+        for (int i = 0; i < daily.path("time").size(); i++) {
+            String date = daily.path("time").path(i).asText();
+            int dayCode = daily.path("weather_code").path(i).asInt();
+            JsonNode rain = daily.path("precipitation_probability_max").path(i);
+            days.add(new StageCard.Day(i == 0 ? "Today" : i == 1 ? "Tomorrow" : shortDay(date), icon(dayCode), describe(dayCode),
+                    number(daily.path("temperature_2m_min").path(i)), number(daily.path("temperature_2m_max").path(i)),
+                    rain.isNumber() ? rain.asInt() : null, number(daily.path("precipitation_sum").path(i)),
+                    number(daily.path("wind_speed_10m_max").path(i))));
+        }
+        return new StageCard.Weather(p.label(), current, List.copyOf(hours), List.copyOf(days),
+                clock(daily.path("sunrise").path(0).asText(null)), clock(daily.path("sunset").path(0).asText(null)));
+    }
+
+    /** WMO-Wettercode → Icon der App. */
+    static String icon(int code) {
+        if (code >= 95) {
+            return "thunder";
+        }
+        if (code == 66 || code == 67 || code == 56 || code == 57) {
+            return "sleet";
+        }
+        if ((code >= 71 && code <= 77) || code == 85 || code == 86) {
+            return "snow";
+        }
+        if ((code >= 61 && code <= 65) || (code >= 80 && code <= 82)) {
+            return "rain";
+        }
+        if (code >= 51 && code <= 55) {
+            return "drizzle";
+        }
+        if (code == 45 || code == 48) {
+            return "fog";
+        }
+        if (code == 3) {
+            return "cloudy";
+        }
+        return code >= 1 ? "partly" : "clear";
+    }
+
+    private static Double number(JsonNode value) {
+        return value.isNumber() ? value.asDouble() : null;
+    }
+
+    private static String shortDay(String isoDate) {
+        try {
+            return LocalDate.parse(isoDate).format(DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH));
+        } catch (RuntimeException e) {
+            return isoDate;
+        }
+    }
     static String format(Place p, JsonNode answer) {
         JsonNode now = answer.path("current");
         JsonNode daily = answer.path("daily");

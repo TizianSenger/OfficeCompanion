@@ -451,7 +451,8 @@ class ConversationSessionTest {
             public Result chat(List<ChatMessage> msgs, List<ToolSpec> tools, Consumer<String> onDelta, CancelToken cancel) {
                 prompts.add(msgs);
                 if (!"tool".equals(msgs.getLast().role())) {
-                    assertThat(tools).extracting(ToolSpec::name).containsExactly("merke_dir", "suche_erinnerung");
+                    // Bühne für alle; Gedächtnis nur für bekannte Personen (kein Wetter-Dienst im Test)
+                    assertThat(tools).extracting(ToolSpec::name).containsExactly("show_on_stage", "merke_dir", "suche_erinnerung");
                     return new Result("", List.of(new ToolCall("c1", "merke_dir", Map.of("fakt", "Anna mag grünen Tee."))));
                 }
                 assertThat(msgs.getLast().content()).isEqualTo("Saved.");

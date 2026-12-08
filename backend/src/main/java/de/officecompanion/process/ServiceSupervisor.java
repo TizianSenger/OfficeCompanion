@@ -58,10 +58,10 @@ public class ServiceSupervisor {
         this.tts = tts;
         this.faces = faces;
         this.events = events;
-        LocalOnlyGuard.requireLocal("The LLM server", props.llm().baseUrl());
+        LocalOnlyGuard.requireLocalNetwork("The LLM server", props.llm().baseUrl());
         LocalOnlyGuard.requireLocal("The STT server", props.stt().baseUrl());
         LocalOnlyGuard.requireLocal("The Piper server", props.tts().piper().baseUrl());
-        LocalOnlyGuard.requireLocal("The Kokoro server", props.tts().kokoro().baseUrl());
+        LocalOnlyGuard.requireLocalNetwork("The Kokoro server", props.tts().kokoro().baseUrl());
         status.put(LLM, new ServiceStatus(LLM, ServiceStatus.State.STARTING, props.llm().model()));
         status.put(STT, new ServiceStatus(STT, ServiceStatus.State.STARTING, "whisper.cpp"));
         status.put(TTS, new ServiceStatus(TTS, ServiceStatus.State.STARTING, tts.name()));

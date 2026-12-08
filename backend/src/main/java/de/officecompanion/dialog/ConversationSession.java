@@ -13,6 +13,8 @@ import de.officecompanion.llm.ToolSpec;
 import de.officecompanion.memory.MemoryService;
 import de.officecompanion.process.ServiceSupervisor;
 import de.officecompanion.speech.SttClient;
+import de.officecompanion.stage.StageCard;
+import de.officecompanion.stage.StageTool;
 import de.officecompanion.tts.SpeakableText;
 import de.officecompanion.tts.TtsEngine;
 import de.officecompanion.weather.WeatherService;
@@ -131,6 +133,7 @@ public final class ConversationSession implements AutoCloseable {
     /** Werkzeuge für diese Runde: Wetter für alle, Gedächtnis nur für bekannte Personen (Einwilligung). */
     private List<ToolSpec> toolsFor(boolean known) {
         var tools = new ArrayList<ToolSpec>();
+        tools.add(StageTool.spec());
         WeatherService w = weather;
         if (w != null && w.enabled()) {
             tools.add(weatherTool(w.defaultLocation()));
@@ -429,6 +432,7 @@ public final class ConversationSession implements AutoCloseable {
         var splitter = new SentenceSplitter();
         var answer = new StringBuilder();
         List<ToolSpec> tools = toolsFor(known);
+        messages.set(0, ChatMessage.system(messages.get(0).content() + StageTool.HINT));
         if (tools.stream().anyMatch(t -> t.name().equals("get_weather"))) {
             // Kleine Modelle raten sonst das Wetter, statt das Werkzeug zu benutzen.
             messages.set(0, ChatMessage.system(messages.get(0).content() + WEATHER_HINT));
@@ -451,7 +455,7 @@ public final class ConversationSession implements AutoCloseable {
             }
             messages.add(ChatMessage.assistantToolCalls(result.text(), result.toolCalls()));
             for (ToolCall call : result.toolCalls()) {
-                messages.add(ChatMessage.toolResult(call, runTool(known ? p.personId() : null, call)));
+                messages.add(ChatMessage.toolResult(call, runTool(known ? p.personId() : null, call, turn.id)));
             }
         }
         splitter.flush().forEach(sentence -> speak(turn, sentence));
@@ -473,13 +477,21 @@ public final class ConversationSession implements AutoCloseable {
         }
     }
 
-    private String runTool(Long personId, ToolCall call) {
+    private String runTool(Long personId, ToolCall call, int turnId) {
         try {
             if (personId == null && MEMORY_TOOLS.stream().anyMatch(t -> t.name().equals(call.name()))) {
                 return "Not available: this person is not known (no consent to store anything).";
             }
             return switch (call.name()) {
-                case "get_weather" -> weatherReport(call.argument("location"));
+                case "get_weather" -> weatherReport(call.argument("location"), turnId);
+                case StageTool.NAME -> {
+                    try {
+                        showOnStage(turnId, StageTool.parse(call.arguments() == null ? Map.of() : call.arguments()));
+                        yield "Shown on the screen.";
+                    } catch (IllegalArgumentException e) {
+                        yield "Not shown: " + e.getMessage();
+                    }
+                }
                 case "merke_dir" -> {
                     String fact = call.argument("fakt").strip();
                     if (fact.isEmpty()) {
@@ -501,13 +513,17 @@ public final class ConversationSession implements AutoCloseable {
         }
     }
 
-    private String weatherReport(String location) {
+    private String weatherReport(String location, int turnId) {
         WeatherService w = weather;
         if (w == null || !w.enabled()) {
             return "The weather tool is switched off.";
         }
         try {
-            return w.report(location);
+            WeatherService.Report report = w.report(location);
+            if (report.card() != null) {
+                showOnStage(turnId, report.card()); // automatisch: Wetterkarte auf die Bühne
+            }
+            return report.text();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return "Cancelled.";
@@ -515,6 +531,10 @@ public final class ConversationSession implements AutoCloseable {
             log.info("Weather lookup failed: {}", e.getMessage());
             return "Weather not available right now: " + e.getMessage();
         }
+    }
+
+    private void showOnStage(int turnId, StageCard card) {
+        sink.send(new ServerMessage.Stage(turnId, java.util.UUID.randomUUID().toString(), card));
     }
 
     // ---- Kennenlernen -------------------------------------------------------------------------
@@ -844,6 +864,7 @@ public final class ConversationSession implements AutoCloseable {
             Thread.ofVirtual().name("summary").start(() -> summarize(pid, start, transcript));
         }
         setStatus(DialogState.IDLE, Activity.IDLE);
+        sink.send(new ServerMessage.StageClear()); // Bühne gehört zum Gespräch – für die nächste Person leer
         log.info(force ? "Conversation ended" : "Conversation ended after silence");
     }
 

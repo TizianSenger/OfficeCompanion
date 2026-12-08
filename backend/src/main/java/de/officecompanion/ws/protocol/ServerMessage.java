@@ -26,7 +26,9 @@ import java.util.List;
         @JsonSubTypes.Type(value = ServerMessage.MyData.class, name = "my_data"),
         @JsonSubTypes.Type(value = ServerMessage.Notice.class, name = "notice"),
         @JsonSubTypes.Type(value = ServerMessage.Error.class, name = "error"),
-        @JsonSubTypes.Type(value = ServerMessage.WebFetch.class, name = "web_fetch")
+        @JsonSubTypes.Type(value = ServerMessage.WebFetch.class, name = "web_fetch"),
+        @JsonSubTypes.Type(value = ServerMessage.Stage.class, name = "stage"),
+        @JsonSubTypes.Type(value = ServerMessage.StageClear.class, name = "stage_clear")
 })
 public sealed interface ServerMessage {
 
@@ -116,5 +118,13 @@ public sealed interface ServerMessage {
 
     /** Auftrag an die App: diese Adresse abrufen (über das Netzwerk von Electron, das den Firmen-Proxy kann). */
     record WebFetch(String id, String url) implements ServerMessage {
+    }
+
+    /** Karte für die Bühne neben der KI (Diagramm/Tabelle, Wetter …), gehört zur Antwort {@code turnId}. */
+    record Stage(int turnId, String id, de.officecompanion.stage.StageCard card) implements ServerMessage {
+    }
+
+    /** Gespräch vorbei: Bühne leeren. */
+    record StageClear() implements ServerMessage {
     }
 }

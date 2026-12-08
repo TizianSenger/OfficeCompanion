@@ -6,6 +6,7 @@ import { CameraPanel } from './components/CameraPanel'
 import { EnrollmentOverlay } from './components/EnrollmentOverlay'
 import { MyDataPanel } from './components/MyDataPanel'
 import { Starfield } from './components/Starfield'
+import { StagePanel } from './components/stage/StagePanel'
 import { useAssistant } from './useAssistant'
 import type { Activity, DialogState, ServiceStatus } from './ws/protocol'
 
@@ -138,7 +139,7 @@ function Terminal() {
       </header>
 
       <main className="layout">
-        <section className="stage">
+        <section className={`stage ${a.stage.length > 0 ? 'with-cards' : ''}`}>
           <AiCore mode={mode} gaze={gaze} />
           <div className={`stage-status activity-${a.activity.toLowerCase()}`}>
             <span className="status-label">{a.connection === 'open' ? ACTIVITY_LABEL[a.activity] : 'Offline'}</span>
@@ -148,6 +149,7 @@ function Terminal() {
             </span>
           </div>
           <p className="caption">{caption ?? 'Just talk to me.'}</p>
+          {a.stage.length > 0 && <StagePanel cards={a.stage} onDismiss={a.dismissStage} />}
           <div className="stage-actions">
             {busy && (
               <button className="neon-button danger" onClick={a.cancel}>

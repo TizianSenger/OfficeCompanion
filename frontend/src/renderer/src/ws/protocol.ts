@@ -55,6 +55,9 @@ export type ServerMessage =
   | { type: 'error'; message: string }
   /** Internetabfrage für das Wetter-Werkzeug – die App holt sie über ihr Netzwerk (Firmen-Proxy). */
   | { type: 'web_fetch'; id: string; url: string }
+  /** Grafische Aufbereitung für die Bühne neben der KI. */
+  | { type: 'stage'; turnId: number; id: string; card: StageCard }
+  | { type: 'stage_clear' }
 
 export type EnrollmentStage = 'consent' | 'name' | 'confirm_name' | 'role' | 'capture' | 'done' | 'aborted'
 
@@ -113,3 +116,52 @@ export const BinaryFrameType = {
   UTTERANCE_AUDIO: 0x02,
   TTS_AUDIO: 0x03
 } as const
+
+// ---- Bühne -------------------------------------------------------------------------------
+
+export type WeatherIcon = 'clear' | 'partly' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'sleet' | 'snow' | 'thunder'
+
+/** Diagramm, Tabelle oder beides; erste Spalte = Beschriftungen. */
+export interface DataCard {
+  kind: 'data'
+  title: string
+  subtitle: string | null
+  display: 'chart' | 'table' | 'both'
+  chart: 'bar' | 'line' | 'pie'
+  unit: string
+  columns: string[]
+  rows: (string | number)[][]
+  /** Spalten im Diagramm */
+  series: string[]
+  /** für später: Bild als data:-URL */
+  image: string | null
+}
+
+export interface WeatherCard {
+  kind: 'weather'
+  place: string
+  now: {
+    icon: WeatherIcon
+    day: boolean
+    description: string
+    temperature: number | null
+    feelsLike: number | null
+    wind: number | null
+    humidity: number | null
+  }
+  hours: { time: string; icon: WeatherIcon; day: boolean; temperature: number | null; rainChance: number | null }[]
+  days: {
+    label: string
+    icon: WeatherIcon
+    description: string
+    min: number | null
+    max: number | null
+    rainChance: number | null
+    rainMm: number | null
+    windMax: number | null
+  }[]
+  sunrise: string | null
+  sunset: string | null
+}
+
+export type StageCard = DataCard | WeatherCard

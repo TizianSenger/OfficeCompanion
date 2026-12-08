@@ -164,8 +164,8 @@ public class SettingsService {
         if (!PROVIDERS.contains(s.llm().provider())) {
             errors.add("LLM provider must be ollama or openai.");
         }
-        checkLocalUrl("LLM address", s.llm().baseUrl(), errors);
-        checkLocalUrl("Kokoro address", s.speech().kokoroBaseUrl(), errors);
+        checkNetworkUrl("LLM address", s.llm().baseUrl(), errors);
+        checkNetworkUrl("Kokoro address", s.speech().kokoroBaseUrl(), errors);
         if (blank(s.llm().model())) {
             errors.add("Please choose a model.");
         }
@@ -222,16 +222,17 @@ public class SettingsService {
         }
     }
 
-    private static void checkLocalUrl(String what, String url, List<String> errors) {
+    /** Sprachmodell/Kokoro: dieser Rechner oder ein Rechner im lokalen Netz. */
+    private static void checkNetworkUrl(String what, String url, List<String> errors) {
         try {
             URI uri = URI.create(url.strip());
             if (uri.getScheme() == null || !uri.getScheme().startsWith("http")) {
                 errors.add(what + " must start with http://.");
                 return;
             }
-            LocalOnlyGuard.requireLocal(what, uri);
+            LocalOnlyGuard.requireLocalNetwork(what, uri);
         } catch (IllegalStateException e) {
-            errors.add(what + " must be on this computer (127.0.0.1 or localhost) – privacy.");
+            errors.add(e.getMessage());
         } catch (IllegalArgumentException | NullPointerException e) {
             errors.add(what + " is not a valid address.");
         }
@@ -248,7 +249,7 @@ public class SettingsService {
     /** Verbindungstest: Ist der Server erreichbar, welche Modelle gibt es? */
     public TestResult testLlm(String provider, String baseUrl, String apiKey) {
         var errors = new ArrayList<String>();
-        checkLocalUrl("LLM address", baseUrl == null ? "" : baseUrl, errors);
+        checkNetworkUrl("LLM address", baseUrl == null ? "" : baseUrl, errors);
         if (!errors.isEmpty()) {
             return new TestResult(false, String.join(" ", errors), List.of());
         }

@@ -320,6 +320,10 @@ $provider = "$(Get-Setting $config $defaults 'llm.provider')"
 $llmUrl = "$(Get-Setting $config $defaults 'llm.base-url')".TrimEnd('/')
 if ($Bundle) {
     # Bundle: Ollama und Sprachmodelle gehören nicht hinein
+} elseif (-not (Test-LocalUrl $llmUrl) -and -not (Test-HttpOk "$llmUrl/api/version") -and -not (Test-HttpOk "$llmUrl/v1/models")) {
+    # Sprachmodell auf einem anderen Rechner, der gerade nicht antwortet: hier nichts installieren
+    Write-Step "Language model on another computer: $llmUrl"
+    Write-Warn2 "Not reachable. Is the computer switched on and does Ollama listen on the network (OLLAMA_HOST=0.0.0.0)? See README."
 } elseif ($provider -ne 'ollama') {
     Write-Step "Language model: $provider"
     if (Test-HttpOk "$llmUrl/v1/models") { Write-Ok "LLM server reachable at $llmUrl" }
@@ -334,7 +338,9 @@ if ($Bundle) {
         return $null
     }
     $ollama = Find-Ollama
-    if (-not (Test-HttpOk "$llmUrl/api/version")) {
+    if (-not (Test-LocalUrl $llmUrl)) {
+        Write-Ok "Ollama runs on another computer: $llmUrl"   # dort nichts installieren oder starten
+    } elseif (-not (Test-HttpOk "$llmUrl/api/version")) {
         if (-not $ollama) {
             $asset = Get-GitHubAsset 'ollama/ollama' '^OllamaSetup\.exe$'
             $setup = Join-Path $downloads $asset.Name

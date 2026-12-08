@@ -12,7 +12,8 @@ import {
   type FaceBox,
   type MyDataMessage,
   type ServerMessage,
-  type ServiceStatus
+  type ServiceStatus,
+  type StageCard
 } from './ws/protocol'
 
 const BACKEND_URL = import.meta.env['VITE_BACKEND_WS_URL'] ?? 'ws://127.0.0.1:8765/ws'
@@ -26,6 +27,15 @@ export interface ChatEntry {
   /** Runde wurde abgebrochen, bevor geantwortet wurde – nächster Text ersetzt diesen Eintrag. */
   superseded?: boolean
 }
+
+/** Karte auf der Bühne (neueste zuletzt). */
+export interface StageEntry {
+  id: string
+  turnId: number
+  card: StageCard
+}
+
+const MAX_STAGE_CARDS = 8
 
 export interface TurnMetrics {
   sttMs?: number
@@ -67,6 +77,7 @@ export function useAssistant() {
   const [presence, setPresence] = useState<PresenceInfo>({ present: false, label: null, known: false })
   const [enrollment, setEnrollment] = useState<EnrollmentMessage | null>(null)
   const [myData, setMyData] = useState<MyDataMessage | null>(null)
+  const [stage, setStage] = useState<StageEntry[]>([])
   const camera = useCamera(client, connection)
 
   useEffect(() => {
@@ -151,6 +162,12 @@ export function useAssistant() {
             web.fetch(url).then(done, (e: unknown) => done({ status: 0, body: null, error: String(e) }))
           break
         }
+        case 'stage':
+          setStage((s) => [...s, { id: msg.id, turnId: msg.turnId, card: msg.card }].slice(-MAX_STAGE_CARDS))
+          break
+        case 'stage_clear':
+          setStage([])
+          break
         case 'notice':
           setChat((c) => [...c, { id: nextId(), role: 'notice', text: msg.text }])
           break
@@ -299,6 +316,8 @@ export function useAssistant() {
     faceMs,
     presence,
     camera,
+    stage,
+    dismissStage: (id: string) => setStage((s) => s.filter((e) => e.id !== id)),
     retryMic: startMic
   }
 }

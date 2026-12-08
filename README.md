@@ -53,6 +53,13 @@ Sprachmodelle (LLM) sind nie enthalten. Daten liegen in `%LOCALAPPDATA%\OfficeCo
 | „What's the weather like?“, „Do I need an umbrella in Paris tomorrow?“ | Wetter-Werkzeug (`get_weather`, Open-Meteo): jetzt, heute und die nächsten zwei Tage; ohne Ortsangabe der Standardort aus den Einstellungen |
 | **⏻** oben rechts | App beenden (mit Rückfrage) |
 
+**Bühne:** Unter der KI erscheint automatisch eine grafische Aufbereitung zum Gespräch – ohne dass man
+danach fragen muss. Beim Wetter eine Wetterkarte wie auf einem Smart Display (animiertes Symbol,
+Temperatur, gefühlt, Wind, Luftfeuchte, Stundenverlauf, nächste Tage); bei Zahlen, Vergleichen und
+Listen ein Diagramm (Säulen/Balken, Linien, Ring), eine Tabelle oder beides (Werkzeug `show_on_stage`).
+Ältere Karten lassen sich durchblättern (‹ ›), mit ✕ schließen; am Gesprächsende wird die Bühne geleert.
+Bilder sind im Kartenformat vorgesehen.
+
 Bedient wird per Sprache – eine Tastatur ist nicht nötig. Der Verlauf zeigt die Antwort Wort für Wort,
 während sie entsteht. Ohne Kamera läuft alles weiter per Sprache; sind mehrere Kameras angeschlossen,
 lässt sich oben im Kamerabild eine auswählen (wird gemerkt; eine neu eingesteckte Kamera startet von selbst).
@@ -103,7 +110,7 @@ mit (Java, App, whisper.cpp, Piper, Modelle) und braucht beim ersten Start kein 
 
 Beim ersten Öffnen wird eine Admin-PIN festgelegt (4–12 Ziffern, nach 5 Fehlversuchen 1 Minute Sperre).
 
-- **Sprachmodell:** Provider (Ollama / OpenAI-kompatibel wie llama.cpp), Adresse (nur localhost),
+- **Sprachmodell:** Provider (Ollama / OpenAI-kompatibel wie llama.cpp), Adresse (dieser Rechner oder ein Rechner im lokalen Netz),
   Modell und Embedding-Modell (Auswahl aus den installierten Modellen, wird automatisch geladen), Kontext, Temperatur, keep_alive,
   Anzahl Erinnerungen im Prompt, Zusammenfassungen an/aus
 - **Speech:** Spracherkennung (Englisch oder automatisch), Whisper-Modell, Piper-/Kokoro-Stimme (alles Auswahllisten), Tempo
@@ -120,7 +127,8 @@ Modelle oder Stimmen herunter. Im Kiosk-Modus lässt sich die App nur über **Sy
 ## Datenschutz
 
 - Keine Verbindungen nach außen (mit einer Ausnahme, s. u.): Das Backend lauscht nur auf 127.0.0.1, die
-  App blockiert jede nicht-lokale Anfrage, alle Dienst-Adressen müssen auf diesem Rechner liegen. Die
+  App blockiert jede nicht-lokale Anfrage, alle Dienst-Adressen müssen auf diesem Rechner liegen (das Sprachmodell
+  darf auf einem zweiten Rechner im lokalen Netz laufen, s. o.). Die
   REST-API nimmt nur Anfragen der eigenen App an (Origin-Prüfung).
 - **Ausnahme Wetter:** Fragt jemand nach dem Wetter, holt die App es bei Open-Meteo
   (`api.open-meteo.com`, `geocoding-api.open-meteo.com` – nur diese beiden Adressen, nur https). Übertragen
@@ -137,6 +145,35 @@ Modelle oder Stimmen herunter. Im Kiosk-Modus lässt sich die App nur über **Sy
   (außer für das Wetter).
 - **Lizenz:** Die InsightFace-Modelle (buffalo_l) sind laut InsightFace nur für nicht-kommerzielle
   Forschung freigegeben. Für den Einsatz im Unternehmen bitte prüfen bzw. eine Lizenz anfragen.
+
+## Sprachmodell auf einem zweiten Rechner
+
+Die App (Kamera, Mikrofon, Spracherkennung, Sprachausgabe) läuft auf Rechner 1, das Sprachmodell
+(Ollama) auf Rechner 2 mit Grafikkarte – beide im selben Netz.
+
+**Rechner 2 (Ollama):**
+
+1. Ollama im Netz erreichbar machen – Umgebungsvariable für den Benutzer setzen und Ollama neu starten
+   (Taskleiste → Ollama → Quit, dann wieder öffnen):
+   ```bat
+   setx OLLAMA_HOST 0.0.0.0
+   ```
+2. Windows-Firewall: eingehend TCP-Port 11434 erlauben – am besten nur für Rechner 1
+   (PowerShell als Administrator, IP von Rechner 1 einsetzen):
+   ```powershell
+   New-NetFirewallRule -DisplayName "Ollama for OfficeCompanion" -Direction Inbound -Protocol TCP -LocalPort 11434 -RemoteAddress 192.168.1.20 -Action Allow
+   ```
+3. Modelle wie gewohnt dort installieren (`ollama pull …`) – die App lädt nie Modelle herunter.
+
+**Rechner 1 (App):** Einstellungen → Language model → Address auf `http://<rechner2>:11434` setzen
+(IP wie `http://192.168.1.50:11434` oder Rechnername wie `http://gpu-pc:11434`), „Test connection“,
+Modell aus der Liste wählen, speichern.
+
+Datenschutz: Erlaubt sind nur Adressen im eigenen Netz (127.0.0.1, 10.x, 172.16–31.x, 192.168.x,
+fd…/fe80…) bzw. Rechnernamen, die dorthin auflösen – eine Internet-Adresse wird abgelehnt.
+Spracherkennung und Sprachausgabe bleiben immer auf Rechner 1. Ist Rechner 2 aus, startet die App
+trotzdem und meldet „Language model not reachable“. Die Verbindung im Netz ist unverschlüsselt (HTTP) –
+im Firmennetz in der Regel in Ordnung; über fremde Netze nur per VPN.
 
 ## Leistung
 

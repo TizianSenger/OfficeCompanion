@@ -49,7 +49,7 @@ class WeatherServiceTest {
 
     @Test
     void reportForDefaultLocationReadsLikeSpeech() throws Exception {
-        String report = service("Karlsruhe, Germany").report("");
+        String report = service("Karlsruhe, Germany").report("").text();
         assertThat(report)
                 .startsWith("Weather for Karlsruhe, Baden-Wurttemberg, Germany.")
                 .contains("Now: light rain, 7 °C (feels like 4 °C), wind 20 km/h, humidity 88 %.")
@@ -57,6 +57,30 @@ class WeatherServiceTest {
                 .contains("Tomorrow: overcast, 2 °C to 6 °C, chance of rain 20 %")
                 .contains("Thursday, December 10: clear sky, -2 °C to 4 °C");
         assertThat(asked.get(1).toString()).contains("latitude=49.0094").contains("longitude=8.4044");
+    }
+
+    @Test
+    void reportCarriesAWeatherCardForTheStage() throws Exception {
+        var card = service("Karlsruhe, Germany").report("").card();
+        assertThat(card.place()).isEqualTo("Karlsruhe, Baden-Wurttemberg, Germany");
+        assertThat(card.now().icon()).isEqualTo("rain");
+        assertThat(card.now().temperature()).isEqualTo(7.4);
+        assertThat(card.days()).extracting(d -> d.label() + "/" + d.icon())
+                .containsExactly("Today/rain", "Tomorrow/cloudy", "Thu/clear");
+        assertThat(card.sunrise()).isEqualTo("08:11");
+        assertThat(asked.get(1).toString()).contains("hourly=").contains("is_day");
+    }
+
+    @Test
+    void weatherCodesMapToIcons() {
+        assertThat(WeatherService.icon(0)).isEqualTo("clear");
+        assertThat(WeatherService.icon(2)).isEqualTo("partly");
+        assertThat(WeatherService.icon(45)).isEqualTo("fog");
+        assertThat(WeatherService.icon(53)).isEqualTo("drizzle");
+        assertThat(WeatherService.icon(81)).isEqualTo("rain");
+        assertThat(WeatherService.icon(67)).isEqualTo("sleet");
+        assertThat(WeatherService.icon(75)).isEqualTo("snow");
+        assertThat(WeatherService.icon(99)).isEqualTo("thunder");
     }
 
     @Test
@@ -69,7 +93,7 @@ class WeatherServiceTest {
 
     @Test
     void withoutLocationAndDefaultTheModelIsToldToAsk() throws Exception {
-        assertThat(service("").report(" ")).contains("Ask the person for a place");
+        assertThat(service("").report(" ").text()).contains("Ask the person for a place");
         assertThat(asked).isEmpty();
     }
 

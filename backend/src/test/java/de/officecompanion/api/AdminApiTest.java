@@ -79,10 +79,10 @@ class AdminApiTest {
 
         // Datenschutz: entfernte LLM-Adressen werden abgelehnt
         ((com.fasterxml.jackson.databind.node.ObjectNode) changed.path("llm")).put("base-url", "x");
-        ((com.fasterxml.jackson.databind.node.ObjectNode) changed.path("llm")).put("baseUrl", "http://api.example.com");
+        ((com.fasterxml.jackson.databind.node.ObjectNode) changed.path("llm")).put("baseUrl", "http://8.8.8.8:11434"); // Internet-Adresse
         var remote = rest.exchange("/api/admin/settings", HttpMethod.PUT, json(changed, token2), String.class);
         assertThat(remote.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(remote.getBody()).contains("on this computer");
+        assertThat(remote.getBody()).contains("local network");
 
         // Personen: anlegen (wie nach dem Kennenlernen), ansehen, Erinnerung hinzufügen/löschen, Person löschen
         long id = persons.createWithConsent("Anna", "Entwicklerin",

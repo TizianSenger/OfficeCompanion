@@ -311,7 +311,10 @@ function LlmTab({ api, s, update }: { api: AdminApi; s: Settings; update: Update
           <option value="openai">OpenAI-compatible</option>
         </select>
       </Field>
-      <Field label="Address" hint="Must run on this computer (127.0.0.1 / localhost) – privacy">
+      <Field
+        label="Address"
+        hint="This computer (http://127.0.0.1:11434) or a computer in the local network, e.g. http://192.168.1.50:11434 or http://gpu-pc:11434. Internet addresses are blocked (privacy)."
+      >
         <div className="inline">
           <input value={s.llm.baseUrl} onChange={(e) => update('llm', { baseUrl: e.target.value })} />
           <button className="chip-button" onClick={() => void runTest()} disabled={testing}>

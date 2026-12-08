@@ -55,7 +55,8 @@ function Initialize-Proxy {
         $wp.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials
         # Lokale Dienste (Ollama, whisper-server …) nie über den Proxy
         $wp.BypassProxyOnLocal = $true
-        $wp.BypassList = @('127\.0\.0\.1', 'localhost', '\[::1\]')
+        # ... und Rechner im eigenen Netz (z. B. das Sprachmodell auf einem zweiten Rechner)
+        $wp.BypassList = @('127\.0\.0\.1', 'localhost', '\[::1\]', '10\..*', '192\.168\..*', '172\.(1[6-9]|2[0-9]|3[01])\..*')
         [Net.WebRequest]::DefaultWebProxy = $wp
         # Auch für uv/pip (die können sich allerdings nur ohne bzw. mit Basic-Anmeldung am Proxy anmelden)
         if (-not $env:HTTPS_PROXY) { $env:HTTPS_PROXY = $script:ProxyUrl }
@@ -195,6 +196,11 @@ function Test-NvidiaGpu {
     } catch {
         return $false
     }
+}
+
+# Adresse auf diesem Rechner?
+function Test-LocalUrl([string]$Url) {
+    try { return ([Uri]$Url).Host -in @('127.0.0.1', 'localhost', '::1', '[::1]') } catch { return $true }
 }
 
 function Test-HttpOk([string]$Url) {

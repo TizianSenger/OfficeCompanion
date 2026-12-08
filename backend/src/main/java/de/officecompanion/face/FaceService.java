@@ -67,6 +67,9 @@ public class FaceService {
         // Drei Modelle laufen direkt nacheinander, jedes mit eigenem Thread-Pool: Warten die Threads aktiv
         // ("spinning") auf Arbeit, blockieren sich die Pools gegenseitig und die CPU ist voll ausgelastet.
         options.addConfigEntry("session.intra_op.allow_spinning", "0");
+        // Nur echte Fehler loggen: SCRFD meldet sonst bei jedem Bild, dass die Ausgabeform nicht zur
+        // exportierten Eingabegröße passt (gewollt – wir rechnen mit 480 statt 640).
+        options.setSessionLogLevel(ai.onnxruntime.OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR);
         var newDetector = new ScrfdDetector(env, env.createSession(det.toString(), options), face.detectorSize(),
                 face.detectionThreshold());
         var newEmbedder = new ArcFaceEmbedder(env, env.createSession(rec.toString(), options));

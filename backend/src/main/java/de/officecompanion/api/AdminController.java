@@ -138,7 +138,7 @@ public class AdminController {
         auth.require(token);
         try {
             var place = weather.resolve(req.location());
-            return new WeatherTestResult(true, place.label(), weather.report(req.location()));
+            return new WeatherTestResult(true, place.label(), weather.report(req.location()).text());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return new WeatherTestResult(false, null, "Cancelled");
