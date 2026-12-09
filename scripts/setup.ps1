@@ -36,6 +36,10 @@ New-Item -ItemType Directory -Force $HomeDir, $tools, $models, $downloads | Out-
 
 $PiperVersion = '1.9.0'
 $PythonVersion = '3.12'
+$FallbackPythonVersion = '3.11'
+$supportedPythonVersions = if ($Bundle) { @($PythonVersion) } else { @($PythonVersion, $FallbackPythonVersion) }
+$explicitHttpProxy = $env:HTTP_PROXY
+$explicitHttpsProxy = $env:HTTPS_PROXY
 
 Write-Host "OfficeCompanion setup (data folder: $HomeDir)"
 Initialize-Proxy
@@ -201,33 +205,56 @@ if (Test-Path $pyvenvCfg) {
     }
 }
 
-$piperOk = (Test-Path $venvPython) -and (Test-Path $piperMarker) -and ((Get-Content $piperMarker -Raw).Trim() -eq $PiperVersion)
+$pythonVersionOutput = $null
+$pythonExitCode = 1
+if (Test-Path $venvPython) {
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $pythonVersionOutput = & $venvPython -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>$null
+        $pythonExitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+}
+$piperPythonOk = ($pythonExitCode -eq 0) -and ("$pythonVersionOutput".Trim() -in $supportedPythonVersions)
+$piperOk = $piperPythonOk -and (Test-Path $piperMarker) -and ((Get-Content $piperMarker -Raw).Trim() -eq $PiperVersion)
+if ((Test-Path $venvPython) -and -not $piperPythonOk) {
+    Write-Warn2 'Piper Python environment is broken; rebuilding it.'
+}
 if ($piperOk) {
     Write-Ok "Piper $PiperVersion present"
 } else {
     $systemPython = $null
+    $systemPythonVersion = $null
     $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
     if ($launcher) {
-        $previousErrorActionPreference = $ErrorActionPreference
-        try {
-            $ErrorActionPreference = 'Continue'
-            $candidate = & $launcher.Source "-$PythonVersion" -c 'import sys; print(sys.executable)' 2>$null
-            $launcherExitCode = $LASTEXITCODE
-        } finally {
-            $ErrorActionPreference = $previousErrorActionPreference
+        foreach ($candidateVersion in $supportedPythonVersions) {
+            $previousErrorActionPreference = $ErrorActionPreference
+            try {
+                $ErrorActionPreference = 'Continue'
+                $candidate = & $launcher.Source "-$candidateVersion" -c 'import sys; print(sys.executable)' 2>$null
+                $launcherExitCode = $LASTEXITCODE
+            } finally {
+                $ErrorActionPreference = $previousErrorActionPreference
+            }
+            if ($launcherExitCode -eq 0 -and $candidate -and (Test-Path "$candidate")) {
+                $systemPython = "$candidate".Trim()
+                $systemPythonVersion = $candidateVersion
+                break
+            }
         }
-        if ($launcherExitCode -eq 0 -and $candidate -and (Test-Path "$candidate")) {
-            $systemPython = "$candidate".Trim()
-        } else {
-            Write-Info "The Python launcher did not find Python $PythonVersion; checking other options."
+        if (-not $systemPython) {
+            Write-Info "The Python launcher did not find a supported version ($($supportedPythonVersions -join ', ')); checking other options."
         }
     }
     if (-not $systemPython) {
         $pythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
         if ($pythonCommand) {
             $versionOutput = & $pythonCommand.Source --version 2>&1
-            if ($versionOutput -match "^Python $([regex]::Escape($PythonVersion))(\.\d+)?$") {
+            if ($versionOutput -match '^Python (\d+\.\d+)(\.\d+)?$' -and $supportedPythonVersions -contains $Matches[1]) {
                 $systemPython = $pythonCommand.Source
+                $systemPythonVersion = $Matches[1]
             }
         }
     }
@@ -243,6 +270,14 @@ if ($piperOk) {
     $pipConfigFile = Join-Path $env:APPDATA 'pip\pip.ini'
     if (Test-Path $pipConfigFile) {
         $pipConfigText = Get-Content $pipConfigFile -Raw
+        $proxyMatch = [regex]::Match($pipConfigText, '(?im)^\s*proxy\s*=\s*(\S+)')
+        if ($proxyMatch.Success) {
+            $pipProxy = $proxyMatch.Groups[1].Value
+            if (-not $explicitHttpProxy) { $env:HTTP_PROXY = $pipProxy }
+            if (-not $explicitHttpsProxy) { $env:HTTPS_PROXY = $pipProxy }
+            $proxyUri = [Uri]$pipProxy
+            Write-Info "Using Python package proxy from pip.ini: $($proxyUri.Host):$($proxyUri.Port)"
+        }
         $indexMatch = [regex]::Match($pipConfigText, '(?im)^\s*index-url\s*=\s*(\S+)')
         if ($indexMatch.Success) {
             $indexUrl = $indexMatch.Groups[1].Value
@@ -256,11 +291,12 @@ if ($piperOk) {
         }
     }
     if ($systemPython) {
+        $selectedPythonVersion = $systemPythonVersion
         if ($Bundle) {
             $portablePythonHome = Join-Path $pythonHome 'system'
             if (Test-Path $portablePythonHome) { Remove-Item $portablePythonHome -Recurse -Force }
             $systemPythonHome = Split-Path $systemPython
-            Write-Info "Bundling installed Python $PythonVersion from $systemPython ..."
+            Write-Info "Bundling installed Python $systemPythonVersion from $systemPython ..."
             $portableDlls = Join-Path $portablePythonHome 'DLLs'
             $portableLib = Join-Path $portablePythonHome 'Lib'
             New-Item -ItemType Directory -Force $portableDlls, $portableLib | Out-Null
@@ -273,15 +309,16 @@ if ($piperOk) {
             $pythonSource = Join-Path $portablePythonHome (Split-Path $systemPython -Leaf)
         } else {
             $pythonSource = $systemPython
-            Write-Info "Using installed Python $PythonVersion`: $systemPython"
+            Write-Info "Using installed Python $systemPythonVersion`: $systemPython"
         }
         $env:UV_PYTHON_PREFERENCE = 'only-system'
     } else {
         $pythonSource = $PythonVersion
+        $selectedPythonVersion = $PythonVersion
         $env:UV_PYTHON_PREFERENCE = 'only-managed'
     }
     if (Test-Path $venv) { Remove-Item $venv -Recurse -Force }
-    Write-Info "Creating Python environment (Python $PythonVersion) ..."
+    Write-Info "Creating Python environment (Python $selectedPythonVersion) ..."
     & $uv venv $venv --python $pythonSource --quiet
     if ($LASTEXITCODE -ne 0) { throw 'uv venv failed.' }
     Write-Info "Installing piper-tts $PiperVersion ..."

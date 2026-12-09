@@ -1,33 +1,78 @@
-2026-12-09T16:23:16.355+01:00  INFO 30020 --- [officecompanion-backend] [           main] d.o.OfficeCompanionApplication           : Starting OfficeCompanionApplication v1.0.0 using Java 21.0.13.1 with PID 30020 (C:\dev\git\OfficeCompanion\backend\target\officecompanion-backend-1.0.0.jar started by SETI157 in C:\dev\git\OfficeCompanion\runtime)
-2026-12-09T16:23:16.356+01:00  INFO 30020 --- [officecompanion-backend] [           main] d.o.OfficeCompanionApplication           : No active profile set, falling back to 1 default profile: "default"
-2026-12-09T16:23:17.229+01:00  INFO 30020 --- [officecompanion-backend] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8765 (http)
-2026-12-09T16:23:17.236+01:00  INFO 30020 --- [officecompanion-backend] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
-2026-12-09T16:23:17.236+01:00  INFO 30020 --- [officecompanion-backend] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.49]
-2026-12-09T16:23:17.254+01:00  INFO 30020 --- [officecompanion-backend] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
-2026-12-09T16:23:17.256+01:00  INFO 30020 --- [officecompanion-backend] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 869 ms
-2026-12-09T16:23:17.400+01:00  INFO 30020 --- [officecompanion-backend] [           main] de.officecompanion.db.DatabaseConfig     : Demo mode: using an empty database in C:\dev\git\OfficeCompanion\runtime\data-demo
-2026-12-09T16:23:17.410+01:00  INFO 30020 --- [officecompanion-backend] [           main] com.zaxxer.hikari.HikariDataSource       : officecompanion-db - Starting...
-2026-12-09T16:23:17.673+01:00  INFO 30020 --- [officecompanion-backend] [           main] com.zaxxer.hikari.pool.HikariPool        : officecompanion-db - Added connection org.sqlite.jdbc4.JDBC4Connection@4bb147ec
-2026-12-09T16:23:17.674+01:00  INFO 30020 --- [officecompanion-backend] [           main] com.zaxxer.hikari.HikariDataSource       : officecompanion-db - Start completed.
-2026-12-09T16:23:18.175+01:00  INFO 30020 --- [officecompanion-backend] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8765 (http) with context path '/'
-2026-12-09T16:23:18.189+01:00  INFO 30020 --- [officecompanion-backend] [           main] d.o.OfficeCompanionApplication           : Started OfficeCompanionApplication in 2.165 seconds (process running for 2.457)
-2026-12-09T16:23:18.308+01:00  INFO 30020 --- [officecompanion-backend] [      start-stt] d.o.process.ManagedProcess               : whisper-server started (PID 29908)
-2026-12-09T16:23:18.312+01:00  INFO 30020 --- [officecompanion-backend] [      start-tts] d.o.process.ManagedProcess               : piper started (PID 29436)
-2026-12-09T16:23:18.421+01:00  INFO 30020 --- [officecompanion-backend] [      start-llm] d.o.process.ServiceSupervisor            : Service llm ready: qwen3.6:latest loaded (177 ms)
-2026-12-09T16:23:18.504+01:00  INFO 30020 --- [officecompanion-backend] [omcat-handler-0] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
-2026-12-09T16:23:18.504+01:00  INFO 30020 --- [officecompanion-backend] [omcat-handler-0] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
-2026-12-09T16:23:18.506+01:00  INFO 30020 --- [officecompanion-backend] [omcat-handler-0] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
-2026-12-09T16:23:18.567+01:00 ERROR 30020 --- [officecompanion-backend] [      start-tts] d.o.process.ServiceSupervisor            : Service tts not available: piper exited during startup (exit code 103):
-No Python at '"C:\Users\SETi157\AppData\Local\Programs\Python\Python312\python.exe'
-2026-12-09T16:23:18.609+01:00  INFO 30020 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: Demo mode · waiting for speech recognition, language model and speech output …
-2026-12-09T16:23:18.609+01:00  INFO 30020 --- [officecompanion-backend] [omcat-handler-1] d.o.ws.TerminalWebSocketHandler          : Frontend connected (session 85592ae0-ed6f-f528-cda5-0d1b8d7b26da, demo mode)
-2026-12-09T16:23:19.259+01:00  INFO 30020 --- [officecompanion-backend] [     start-face] d.o.process.ServiceSupervisor            : Service face ready: SCRFD 480 + ArcFace + face mesh · CPU
-2026-12-09T16:23:19.410+01:00  INFO 30020 --- [officecompanion-backend] [      start-stt] d.o.process.ServiceSupervisor            : Service stt ready: whisper.cpp · ggml-large-v3-turbo.bin
-2026-12-09T16:23:35.868+01:00  INFO 30020 --- [officecompanion-backend] [omcat-handler-3] d.officecompanion.api.LifecycleControl   : Shutdown requested
-2026-12-09T16:23:35.871+01:00  INFO 30020 --- [officecompanion-backend] [       shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
-2026-12-09T16:23:35.872+01:00  INFO 30020 --- [officecompanion-backend] [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
-2026-12-09T16:23:35.887+01:00  INFO 30020 --- [officecompanion-backend] [       shutdown] d.o.process.ManagedProcess               : whisper-server stopped
-2026-12-09T16:23:35.907+01:00  INFO 30020 --- [officecompanion-backend] [       shutdown] com.zaxxer.hikari.HikariDataSource       : officecompanion-db - Shutdown initiated...
-2026-12-09T16:23:35.908+01:00  INFO 30020 --- [officecompanion-backend] [       shutdown] com.zaxxer.hikari.HikariDataSource       : officecompanion-db - Shutdown completed.
-2026-12-09T16:23:35.909+01:00  WARN 30020 --- [officecompanion-backend] [       shutdown] d.o.ws.TerminalWebSocketHandler          : Transport error in session 85592ae0-ed6f-f528-cda5-0d1b8d7b26da: java.nio.channels.ClosedChannelException
-2026-12-09T16:23:35.910+01:00  INFO 30020 --- [officecompanion-backend] [       shutdown] d.o.ws.TerminalWebSocketHandler          : Frontend disconnected (session 85592ae0-ed6f-f528-cda5-0d1b8d7b26da, CloseStatus[code=1001, reason=The web application is stopping])
+2026-12-09T16:30:49.951+01:00  INFO 1784 --- [officecompanion-backend] [           main] d.o.OfficeCompanionApplication           : Starting OfficeCompanionApplication v1.0.0 using Java 21.0.13.1 with PID 1784 (C:\dev\git\OfficeCompanion\backend\target\officecompanion-backend-1.0.0.jar started by SETI157 in C:\dev\git\OfficeCompanion\runtime)
+2026-12-09T16:30:49.951+01:00  INFO 1784 --- [officecompanion-backend] [           main] d.o.OfficeCompanionApplication           : No active profile set, falling back to 1 default profile: "default"
+2026-12-09T16:30:50.914+01:00  INFO 1784 --- [officecompanion-backend] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8765 (http)
+2026-12-09T16:30:50.920+01:00  INFO 1784 --- [officecompanion-backend] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-09T16:30:50.923+01:00  INFO 1784 --- [officecompanion-backend] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.49]
+2026-12-09T16:30:50.944+01:00  INFO 1784 --- [officecompanion-backend] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-09T16:30:50.944+01:00  INFO 1784 --- [officecompanion-backend] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 957 ms
+2026-12-09T16:30:51.096+01:00  INFO 1784 --- [officecompanion-backend] [           main] de.officecompanion.db.DatabaseConfig     : Demo mode: using an empty database in C:\dev\git\OfficeCompanion\runtime\data-demo
+2026-12-09T16:30:51.110+01:00  INFO 1784 --- [officecompanion-backend] [           main] com.zaxxer.hikari.HikariDataSource       : officecompanion-db - Starting...
+2026-12-09T16:30:51.368+01:00  INFO 1784 --- [officecompanion-backend] [           main] com.zaxxer.hikari.pool.HikariPool        : officecompanion-db - Added connection org.sqlite.jdbc4.JDBC4Connection@3ece79fe
+2026-12-09T16:30:51.368+01:00  INFO 1784 --- [officecompanion-backend] [           main] com.zaxxer.hikari.HikariDataSource       : officecompanion-db - Start completed.
+2026-12-09T16:30:51.896+01:00  INFO 1784 --- [officecompanion-backend] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8765 (http) with context path '/'
+2026-12-09T16:30:51.916+01:00  INFO 1784 --- [officecompanion-backend] [           main] d.o.OfficeCompanionApplication           : Started OfficeCompanionApplication in 2.255 seconds (process running for 2.573)
+2026-12-09T16:30:52.053+01:00  INFO 1784 --- [officecompanion-backend] [      start-stt] d.o.process.ManagedProcess               : whisper-server started (PID 30340)
+2026-12-09T16:30:52.058+01:00  INFO 1784 --- [officecompanion-backend] [      start-tts] d.o.process.ManagedProcess               : piper started (PID 30188)
+2026-12-09T16:30:52.190+01:00  INFO 1784 --- [officecompanion-backend] [omcat-handler-0] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-09T16:30:52.190+01:00  INFO 1784 --- [officecompanion-backend] [omcat-handler-0] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-09T16:30:52.191+01:00  INFO 1784 --- [officecompanion-backend] [omcat-handler-0] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-09T16:30:52.235+01:00  INFO 1784 --- [officecompanion-backend] [      start-llm] d.o.process.ServiceSupervisor            : Service llm ready: qwen3.6:latest loaded (251 ms)
+2026-12-09T16:30:52.521+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: Demo mode · waiting for speech recognition, language model and speech output …
+2026-12-09T16:30:52.522+01:00  INFO 1784 --- [officecompanion-backend] [omcat-handler-1] d.o.ws.TerminalWebSocketHandler          : Frontend connected (session d4cf5864-01c9-c426-1bc5-44b85e3d6514, demo mode)
+2026-12-09T16:30:53.032+01:00  INFO 1784 --- [officecompanion-backend] [     start-face] d.o.process.ServiceSupervisor            : Service face ready: SCRFD 480 + ArcFace + face mesh · CPU
+2026-12-09T16:30:53.441+01:00  INFO 1784 --- [officecompanion-backend] [      start-stt] d.o.process.ServiceSupervisor            : Service stt ready: whisper.cpp · ggml-large-v3-turbo.bin
+2026-12-09T16:30:53.810+01:00  INFO 1784 --- [officecompanion-backend] [      start-tts] d.o.process.ServiceSupervisor            : Service tts ready: Piper · en_US-lessac-high (warm-up 105 ms)
+2026-12-09T16:30:56.193+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 1/9 · A visitor walks up. The camera finds a face – a guest: nothing is stored.
+2026-12-09T16:31:04.103+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 2/9 · Speech recognition → language model → weather tool. The weather card appears on the stage.
+2026-12-09T16:31:14.895+01:00  INFO 1784 --- [officecompanion-backend] [            tts] d.o.dialog.ConversationSession           : Turn 2: STT 6653 ms, LLM first token 7556 ms, first audio 7859 ms, total 8192 ms
+2026-12-09T16:31:26.178+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 3/9 · Numbers and comparisons become a chart on the stage.
+2026-12-09T16:31:38.631+01:00  INFO 1784 --- [officecompanion-backend] [            tts] d.o.dialog.ConversationSession           : Turn 3: STT 6309 ms, LLM first token 7130 ms, first audio 7380 ms, total 7873 ms
+2026-12-09T16:31:53.955+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 4/9 · Getting to know someone – only after a clear yes.
+2026-12-09T16:33:06.375+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 5/9 · The face is memorized from five angles – as feature vectors, never as photos.
+2026-12-09T16:33:35.954+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 6/9 · Alex is known now, so the assistant may remember things for Alex.
+2026-12-09T16:33:46.207+01:00  INFO 1784 --- [officecompanion-backend] [            tts] d.o.dialog.ConversationSession           : Turn 19: STT 6365 ms, LLM first token 7030 ms, first audio 7307 ms, total 7313 ms
+2026-12-09T16:34:00.895+01:00  INFO 1784 --- [officecompanion-backend] [            tts] d.o.dialog.ConversationSession           : Turn 20: STT 6325 ms, LLM first token 6860 ms, first audio 6953 ms, total 7011 ms
+2026-12-09T16:34:05.395+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 7/9 · Alex leaves. The conversation is summarized and stored – only for Alex.
+2026-12-09T16:34:12.489+01:00  INFO 1784 --- [officecompanion-backend] [    demo-vision] d.o.dialog.ConversationSession           : Conversation ended
+2026-12-09T16:34:17.566+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 8/9 · Alex comes back – and is recognized by the face.
+2026-12-09T16:34:24.452+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 9/9 · Everyone can ask what is stored about them …
+2026-12-09T16:35:05.022+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 9/9 · … and have it deleted completely.
+2026-12-09T16:35:30.944+01:00  INFO 1784 --- [officecompanion-backend] [           turn] d.o.dialog.ConversationSession           : Person deleted completely on request
+2026-12-09T16:35:40.134+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: End of the demo – Alex is a guest again, nothing is stored. The demo starts over in a moment.
+2026-12-09T16:35:47.276+01:00  INFO 1784 --- [officecompanion-backend] [    demo-vision] d.o.dialog.ConversationSession           : Conversation ended
+2026-12-09T16:36:01.303+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 1/9 · A visitor walks up. The camera finds a face – a guest: nothing is stored.
+2026-12-09T16:36:09.595+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 2/9 · Speech recognition → language model → weather tool. The weather card appears on the stage.
+2026-12-09T16:36:20.059+01:00  INFO 1784 --- [officecompanion-backend] [            tts] d.o.dialog.ConversationSession           : Turn 28: STT 6423 ms, LLM first token 7020 ms, first audio 7509 ms, total 7934 ms
+2026-12-09T16:36:35.415+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 3/9 · Numbers and comparisons become a chart on the stage.
+2026-12-09T16:36:48.322+01:00  INFO 1784 --- [officecompanion-backend] [            tts] d.o.dialog.ConversationSession           : Turn 29: STT 6458 ms, LLM first token 7320 ms, first audio 7686 ms, total 8257 ms
+2026-12-09T16:37:06.862+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 4/9 · Getting to know someone – only after a clear yes.
+2026-12-09T16:38:19.338+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 5/9 · The face is memorized from five angles – as feature vectors, never as photos.
+2026-12-09T16:38:49.406+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 6/9 · Alex is known now, so the assistant may remember things for Alex.
+2026-12-09T16:38:59.666+01:00  INFO 1784 --- [officecompanion-backend] [            tts] d.o.dialog.ConversationSession           : Turn 45: STT 6438 ms, LLM first token 6985 ms, first audio 7200 ms, total 7357 ms
+2026-12-09T16:39:15.769+01:00  INFO 1784 --- [officecompanion-backend] [            tts] d.o.dialog.ConversationSession           : Turn 46: STT 6387 ms, LLM first token 6633 ms, first audio 6772 ms, total 6903 ms
+2026-12-09T16:39:22.043+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 7/9 · Alex leaves. The conversation is summarized and stored – only for Alex.
+2026-12-09T16:39:29.168+01:00  INFO 1784 --- [officecompanion-backend] [    demo-vision] d.o.dialog.ConversationSession           : Conversation ended
+2026-12-09T16:39:34.272+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 8/9 · Alex comes back – and is recognized by the face.
+2026-12-09T16:39:41.101+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 9/9 · Everyone can ask what is stored about them …
+2026-12-09T16:40:19.065+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 9/9 · … and have it deleted completely.
+2026-12-09T16:40:44.956+01:00  INFO 1784 --- [officecompanion-backend] [           turn] d.o.dialog.ConversationSession           : Person deleted completely on request
+2026-12-09T16:40:53.763+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: End of the demo – Alex is a guest again, nothing is stored. The demo starts over in a moment.
+2026-12-09T16:41:00.941+01:00  INFO 1784 --- [officecompanion-backend] [    demo-vision] d.o.dialog.ConversationSession           : Conversation ended
+2026-12-09T16:41:15.003+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 1/9 · A visitor walks up. The camera finds a face – a guest: nothing is stored.
+2026-12-09T16:41:23.220+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 2/9 · Speech recognition → language model → weather tool. The weather card appears on the stage.
+2026-12-09T16:41:33.309+01:00  INFO 1784 --- [officecompanion-backend] [            tts] d.o.dialog.ConversationSession           : Turn 54: STT 6358 ms, LLM first token 6953 ms, first audio 7230 ms, total 7727 ms
+2026-12-09T16:41:47.207+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 3/9 · Numbers and comparisons become a chart on the stage.
+2026-12-09T16:42:00.223+01:00  INFO 1784 --- [officecompanion-backend] [            tts] d.o.dialog.ConversationSession           : Turn 55: STT 6494 ms, LLM first token 7357 ms, first audio 7723 ms, total 8403 ms
+2026-12-09T16:42:20.680+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 4/9 · Getting to know someone – only after a clear yes.
+2026-12-09T16:43:33.490+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 5/9 · The face is memorized from five angles – as feature vectors, never as photos.
+2026-12-09T16:44:03.275+01:00  INFO 1784 --- [officecompanion-backend] [  demo-director] de.officecompanion.demo.DemoDirector     : Demo: 6/9 · Alex is known now, so the assistant may remember things for Alex.
+2026-12-09T16:44:05.347+01:00  INFO 1784 --- [officecompanion-backend] [cat-handler-135] d.officecompanion.api.LifecycleControl   : Shutdown requested
+2026-12-09T16:44:05.350+01:00  INFO 1784 --- [officecompanion-backend] [       shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-09T16:44:05.350+01:00  INFO 1784 --- [officecompanion-backend] [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-09T16:44:05.367+01:00  INFO 1784 --- [officecompanion-backend] [       shutdown] d.o.process.ManagedProcess               : whisper-server stopped
+2026-12-09T16:44:05.379+01:00  INFO 1784 --- [officecompanion-backend] [       shutdown] d.o.process.ManagedProcess               : piper stopped
+2026-12-09T16:44:05.387+01:00  WARN 1784 --- [officecompanion-backend] [    demo-vision] d.o.ws.TerminalWebSocketHandler          : Transport error in session d4cf5864-01c9-c426-1bc5-44b85e3d6514: java.nio.channels.ClosedChannelException
+2026-12-09T16:44:05.387+01:00  INFO 1784 --- [officecompanion-backend] [    demo-vision] d.o.ws.TerminalWebSocketHandler          : Frontend disconnected (session d4cf5864-01c9-c426-1bc5-44b85e3d6514, CloseStatus[code=1006, reason=null])
+2026-12-09T16:44:05.387+01:00  WARN 1784 --- [officecompanion-backend] [    demo-vision] d.o.ws.TerminalWebSocketHandler          : Sending to session d4cf5864-01c9-c426-1bc5-44b85e3d6514 failed: java.nio.channels.ClosedChannelException
+2026-12-09T16:44:05.398+01:00  INFO 1784 --- [officecompanion-backend] [       shutdown] com.zaxxer.hikari.HikariDataSource       : officecompanion-db - Shutdown initiated...
+2026-12-09T16:44:05.399+01:00  INFO 1784 --- [officecompanion-backend] [       shutdown] com.zaxxer.hikari.HikariDataSource       : officecompanion-db - Shutdown completed.
