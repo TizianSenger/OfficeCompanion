@@ -167,10 +167,13 @@ Electron-Binärdownload verwendet den Windows-authentifizierten Proxy, wenn eine
 Windows-Einstellungen erkannt wird. Für Piper verwendet `uv` ein vorhandenes Python 3.12 und den
 Python-Paketindex aus `%APPDATA%\pip\pip.ini`, falls vorhanden. Für den Backend-Build verwendet
 `start.bat` ein installiertes Maven, falls vorhanden (und damit dessen `~/.m2/settings.xml`);
-andernfalls wird der Maven Wrapper gestartet. Wenn kein Python installiert ist, muss `uv` Python
-selbst herunterladen; das funktioniert nicht an Proxys, die ausschließlich Windows-Authentifizierung
-verlangen. In dem Fall am Arbeitsrechner am einfachsten den **Installer** verwenden – er bringt alles
-mit (Java, App, whisper.cpp, Piper, Modelle) und braucht beim ersten Start kein Internet.
+andernfalls wird der Maven Wrapper gestartet. Der Wrapper lädt seine Maven-Distribution über
+`HTTPS_PROXY` oder den Windows-Proxy mit den Windows-Anmeldedaten. Für Maven-Abhängigkeiten kann
+weiterhin eine Proxy-Konfiguration in `~/.m2/settings.xml` erforderlich sein. Wenn kein Python
+installiert ist, muss `uv` Python selbst herunterladen; das funktioniert nicht an Proxys, die
+ausschließlich Windows-Authentifizierung verlangen. In dem Fall am Arbeitsrechner am einfachsten den
+**Installer** verwenden – er bringt alles mit (Java, App, whisper.cpp, Piper, Modelle) und braucht beim
+ersten Start kein Internet.
 
 ## Einstellungen (⚙ oben rechts, Admin-PIN)
 

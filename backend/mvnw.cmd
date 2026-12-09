@@ -131,6 +131,20 @@ $webclient = New-Object System.Net.WebClient
 if ($env:MVNW_USERNAME -and $env:MVNW_PASSWORD) {
   $webclient.Credentials = New-Object System.Net.NetworkCredential($env:MVNW_USERNAME, $env:MVNW_PASSWORD)
 }
+$proxyUrl = $env:HTTPS_PROXY
+if (-not $proxyUrl) {
+  $proxyUrl = $env:https_proxy
+}
+if ($proxyUrl) {
+  $proxy = New-Object Net.WebProxy($proxyUrl)
+  $proxy.BypassProxyOnLocal = $true
+} else {
+  $proxy = [Net.WebRequest]::GetSystemWebProxy()
+}
+if ($proxy) {
+  $proxy.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials
+  $webclient.Proxy = $proxy
+}
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $webclient.DownloadFile($distributionUrl, "$TMP_DOWNLOAD_DIR/$distributionUrlName") | Out-Null
 
