@@ -250,10 +250,18 @@ if ($piperOk) {
         if ($Bundle) {
             $portablePythonHome = Join-Path $pythonHome 'system'
             if (Test-Path $portablePythonHome) { Remove-Item $portablePythonHome -Recurse -Force }
-            New-Item -ItemType Directory -Force $portablePythonHome | Out-Null
-            Copy-Item (Join-Path (Split-Path $systemPython) '*') $portablePythonHome -Recurse -Force
-            $pythonSource = Join-Path $portablePythonHome (Split-Path $systemPython -Leaf)
+            $systemPythonHome = Split-Path $systemPython
             Write-Info "Bundling installed Python $PythonVersion from $systemPython ..."
+            $portableDlls = Join-Path $portablePythonHome 'DLLs'
+            $portableLib = Join-Path $portablePythonHome 'Lib'
+            New-Item -ItemType Directory -Force $portableDlls, $portableLib | Out-Null
+            Get-ChildItem $systemPythonHome -File -Force | Copy-Item -Destination $portablePythonHome -Force
+            Get-ChildItem (Join-Path $systemPythonHome 'DLLs') -Force |
+                Copy-Item -Destination $portableDlls -Recurse -Force
+            Get-ChildItem (Join-Path $systemPythonHome 'Lib') -Force |
+                Where-Object { $_.Name -ne 'site-packages' } |
+                Copy-Item -Destination $portableLib -Recurse -Force
+            $pythonSource = Join-Path $portablePythonHome (Split-Path $systemPython -Leaf)
         } else {
             $pythonSource = $systemPython
             Write-Info "Using installed Python $PythonVersion`: $systemPython"
