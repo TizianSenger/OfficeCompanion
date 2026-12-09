@@ -46,10 +46,8 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 #ifdef BundleDir
-; Mit Modellen ist das Setup mehrere GB groß: Inno Setup teilt es dann in Setup.exe + .bin-Dateien
-; (alle Dateien zusammen weitergeben).
-DiskSpanning=yes
-DiskSliceSize=max
+; Keep the bundled setup in a single EXE; Inno Setup requires disk spanning above 4.2 GB.
+DiskSpanning=no
 #endif
 
 [Languages]

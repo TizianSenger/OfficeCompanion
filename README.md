@@ -41,11 +41,11 @@ Modell derselben Familie übernommen (z. B. `qwen3.6:…`); fehlt das Modell, ze
 **Installer:** `create-installer.bat` baut `deployment\dist\OfficeCompanion-Setup-<version>.exe`
 (ohne Administratorrechte, eigene Java-Laufzeit). **Spracherkennung (whisper.cpp + large-v3-turbo,
 CUDA- und CPU-Build), Sprachausgabe (Piper + Stimme) und Gesichtsmodelle sind enthalten** – beim
-ersten Start muss nichts aus dem Internet geladen werden (ideal hinter dem Firmen-Proxy). Weil das
-Setup dadurch mehrere GB groß ist, besteht es aus `OfficeCompanion-Setup-<version>.exe` plus
-`.bin`-Dateien: **alle Dateien zusammen weitergeben**. Die Modelle werden beim ersten Build einmal nach
-`deployment\cache\bundle` geladen. Schlankes Setup ohne Modelle: `create-installer.bat -NoBundle`.
-Sprachmodelle (LLM) sind nie enthalten. Daten liegen in `%LOCALAPPDATA%\OfficeCompanion`.
+ersten Start muss nichts aus dem Internet geladen werden (ideal hinter dem Firmen-Proxy). Das Bundle
+bleibt als einzelne, mehrere GB große EXE. Inno Setup benötigt oberhalb von 4,2 GB eine Aufteilung in
+zusätzliche `.bin`-Dateien. Die Modelle werden beim ersten Build einmal nach `deployment\cache\bundle`
+geladen. Schlankes Setup ohne Modelle: `create-installer.bat -NoBundle`. Sprachmodelle (LLM) sind nie
+enthalten. Daten liegen in `%LOCALAPPDATA%\OfficeCompanion`.
 
 ## Bedienung
 

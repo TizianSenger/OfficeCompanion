@@ -183,23 +183,6 @@ $venv = Join-Path $tools 'piper-venv'
 $venvPython = Join-Path $venv 'Scripts\python.exe'
 $piperMarker = Join-Path $venv '.piper-version'
 $pythonHome = Join-Path $tools 'python'
-$systemPython = $null
-$launcher = Get-Command py.exe -ErrorAction SilentlyContinue
-if ($launcher) {
-    $candidate = & $launcher.Source "-$PythonVersion" -c 'import sys; print(sys.executable)' 2>$null
-    if ($LASTEXITCODE -eq 0 -and $candidate -and (Test-Path "$candidate")) {
-        $systemPython = "$candidate".Trim()
-    }
-}
-if (-not $systemPython) {
-    $pythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
-    if ($pythonCommand) {
-        $versionOutput = & $pythonCommand.Source --version 2>&1
-        if ($versionOutput -match "^Python $([regex]::Escape($PythonVersion))(\.\d+)?$") {
-            $systemPython = $pythonCommand.Source
-        }
-    }
-}
 
 # Die Python-Umgebung verweist absolut auf ihr Python (pyvenv.cfg). Kommt sie aus dem Installer, liegt
 # Python an einem anderen Ort als beim Bauen – dann den Verweis korrigieren.
@@ -222,6 +205,32 @@ $piperOk = (Test-Path $venvPython) -and (Test-Path $piperMarker) -and ((Get-Cont
 if ($piperOk) {
     Write-Ok "Piper $PiperVersion present"
 } else {
+    $systemPython = $null
+    $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
+    if ($launcher) {
+        $previousErrorActionPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $candidate = & $launcher.Source "-$PythonVersion" -c 'import sys; print(sys.executable)' 2>$null
+            $launcherExitCode = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $previousErrorActionPreference
+        }
+        if ($launcherExitCode -eq 0 -and $candidate -and (Test-Path "$candidate")) {
+            $systemPython = "$candidate".Trim()
+        } else {
+            Write-Info "The Python launcher did not find Python $PythonVersion; checking other options."
+        }
+    }
+    if (-not $systemPython) {
+        $pythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
+        if ($pythonCommand) {
+            $versionOutput = & $pythonCommand.Source --version 2>&1
+            if ($versionOutput -match "^Python $([regex]::Escape($PythonVersion))(\.\d+)?$") {
+                $systemPython = $pythonCommand.Source
+            }
+        }
+    }
     if (-not (Test-Path $uv)) {
         $asset = Get-GitHubAsset 'astral-sh/uv' '^uv-x86_64-pc-windows-msvc\.zip$'
         $zip = Join-Path $downloads $asset.Name
