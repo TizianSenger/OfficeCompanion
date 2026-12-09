@@ -5,14 +5,15 @@ import { join } from 'node:path'
 
 /**
  * Schlüssel der verschlüsselten Datenbank, geschützt mit Windows-DPAPI (Bereich "CurrentUser").
- * Er liegt in {@code <home>/data/db.key.enc} und ist nur für dieses Windows-Konto auf diesem Rechner
+ * Er liegt in {@code <home>/data/db.key.enc} (im Demo-Modus unter {@code <home>/data-demo/db.key.enc})
+ * und ist nur für dieses Windows-Konto auf diesem Rechner
  * lesbar – unabhängig davon, aus welchem App-Ordner OfficeCompanion gestartet wird.
  *
  * DPAPI wird über Windows PowerShell (.NET ProtectedData) angesprochen; das Geheimnis wird per
  * Umgebungsvariable übergeben, nie über die Kommandozeile.
  */
-export function databaseKey(home: string): string {
-  const dir = join(home, 'data')
+export function databaseKey(home: string, demo = false): string {
+  const dir = join(home, demo ? 'data-demo' : 'data')
   const file = join(dir, 'db.key.enc')
   if (existsSync(file)) {
     const content = readFileSync(file, 'utf8').trim()

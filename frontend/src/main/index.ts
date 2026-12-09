@@ -253,7 +253,7 @@ async function bootSequence(): Promise<void> {
       return
     }
     setBoot('backend', 'Starting backend …')
-    backend = new BackendProcess(paths.java, paths.backendJar, paths.home, databaseKey(paths.home))
+    backend = new BackendProcess(paths.java, paths.backendJar, paths.home, databaseKey(paths.home, DEMO))
     await backend.start(bootLog)
     setBoot('ready', 'Ready')
   } catch (e) {
