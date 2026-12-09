@@ -184,21 +184,19 @@ $venvPython = Join-Path $venv 'Scripts\python.exe'
 $piperMarker = Join-Path $venv '.piper-version'
 $pythonHome = Join-Path $tools 'python'
 $systemPython = $null
-if (-not $Bundle) {
-    $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
-    if ($launcher) {
-        $candidate = & $launcher.Source "-$PythonVersion" -c 'import sys; print(sys.executable)' 2>$null
-        if ($LASTEXITCODE -eq 0 -and $candidate -and (Test-Path "$candidate")) {
-            $systemPython = "$candidate".Trim()
-        }
+$launcher = Get-Command py.exe -ErrorAction SilentlyContinue
+if ($launcher) {
+    $candidate = & $launcher.Source "-$PythonVersion" -c 'import sys; print(sys.executable)' 2>$null
+    if ($LASTEXITCODE -eq 0 -and $candidate -and (Test-Path "$candidate")) {
+        $systemPython = "$candidate".Trim()
     }
-    if (-not $systemPython) {
-        $pythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
-        if ($pythonCommand) {
-            $versionOutput = & $pythonCommand.Source --version 2>&1
-            if ($versionOutput -match "^Python $([regex]::Escape($PythonVersion))(\.\d+)?$") {
-                $systemPython = $pythonCommand.Source
-            }
+}
+if (-not $systemPython) {
+    $pythonCommand = Get-Command python.exe -ErrorAction SilentlyContinue
+    if ($pythonCommand) {
+        $versionOutput = & $pythonCommand.Source --version 2>&1
+        if ($versionOutput -match "^Python $([regex]::Escape($PythonVersion))(\.\d+)?$") {
+            $systemPython = $pythonCommand.Source
         }
     }
 }
@@ -231,7 +229,6 @@ if ($piperOk) {
         Expand-ZipTo $zip $uvDir
         Remove-Item $zip -Force
     }
-    # Bundle builds use managed Python; regular setup uses an installed Python when available.
     $env:UV_PYTHON_INSTALL_DIR = $pythonHome
     $env:UV_CACHE_DIR = Join-Path $tools 'uv-cache'
     $pipConfigFile = Join-Path $env:APPDATA 'pip\pip.ini'
@@ -250,9 +247,18 @@ if ($piperOk) {
         }
     }
     if ($systemPython) {
-        $pythonSource = $systemPython
+        if ($Bundle) {
+            $portablePythonHome = Join-Path $pythonHome 'system'
+            if (Test-Path $portablePythonHome) { Remove-Item $portablePythonHome -Recurse -Force }
+            New-Item -ItemType Directory -Force $portablePythonHome | Out-Null
+            Copy-Item (Join-Path (Split-Path $systemPython) '*') $portablePythonHome -Recurse -Force
+            $pythonSource = Join-Path $portablePythonHome (Split-Path $systemPython -Leaf)
+            Write-Info "Bundling installed Python $PythonVersion from $systemPython ..."
+        } else {
+            $pythonSource = $systemPython
+            Write-Info "Using installed Python $PythonVersion`: $systemPython"
+        }
         $env:UV_PYTHON_PREFERENCE = 'only-system'
-        Write-Info "Using installed Python $PythonVersion`: $systemPython"
     } else {
         $pythonSource = $PythonVersion
         $env:UV_PYTHON_PREFERENCE = 'only-managed'

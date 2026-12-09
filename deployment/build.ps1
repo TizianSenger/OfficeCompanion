@@ -34,6 +34,37 @@ $modules = @(
     'jdk.management', 'jdk.net', 'jdk.unsupported', 'jdk.zipfs'
 ) -join ','
 
+function Get-JavaMajor([string]$java) {
+    try {
+        $out = cmd /c "`"$java`" -version 2>&1"
+        if ("$out" -match 'version "(\d+)') { return [int]$Matches[1] }
+    } catch { }
+    return 0
+}
+
+$javaCandidates = @(
+    $(if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' }),
+    $((Get-Command java -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source),
+    (Join-Path $root 'runtime\tools\jdk\bin\java.exe')
+) | Where-Object { $_ } | Select-Object -Unique
+$javaExe = $null
+foreach ($candidate in $javaCandidates) {
+    if (-not (Test-Path $candidate) -or (Get-JavaMajor $candidate) -ne 21) { continue }
+    $candidateHome = Split-Path (Split-Path $candidate)
+    if (-not (Test-Path (Join-Path $candidateHome 'bin\jlink.exe'))) { continue }
+    if (-not (Test-JdkVcRuntime $candidate)) {
+        Write-Warn2 "Skipping $(Split-Path $candidateHome): its C++ runtime (msvcp140.dll $(Get-JdkVcRuntimeVersion $candidate)) is too old for face recognition (needs 14.40+)."
+        continue
+    }
+    $javaExe = $candidate
+    break
+}
+if (-not $javaExe) {
+    throw 'No compatible JDK 21 found. Run start.bat once to install Microsoft OpenJDK 21 under runtime\tools\jdk, or set JAVA_HOME to a JDK 21 with jlink and Visual C++ runtime 14.40+.'
+}
+$env:JAVA_HOME = Split-Path (Split-Path $javaExe)
+$env:Path = "$(Join-Path $env:JAVA_HOME 'bin');$env:Path"
+
 foreach ($cmd in 'java', 'npm') {
     if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "'$cmd' nicht gefunden - JDK 21 und Node.js installieren (oder einmal start.bat ausführen)." }
 }
@@ -84,14 +115,8 @@ Write-Ok 'gebaut'
 
 # ---- 3. Java-Laufzeit -------------------------------------------------------------------------------
 Write-Step '3/6 Schlanke Java-Laufzeit (jlink)'
-$settings = cmd /c 'java -XshowSettings:properties -version 2>&1'
-$javaHome = ($settings | Where-Object { $_ -match '^\s*java\.home\s*=' } | Select-Object -First 1) -replace '^\s*java\.home\s*=\s*', ''
+$javaHome = $env:JAVA_HOME
 $jlink = Join-Path $javaHome 'bin\jlink.exe'
-if (-not (Test-Path $jlink)) { throw "jlink fehlt in $javaHome - ein vollständiges JDK 21 wird gebraucht." }
-# Die Laufzeit übernimmt msvcp140.dll aus diesem JDK – ist sie zu alt, stürzt die Gesichtserkennung ab.
-if (-not (Test-JdkVcRuntime (Join-Path $javaHome 'bin\java.exe'))) {
-    throw "The JDK in $javaHome ships an outdated C++ runtime (msvcp140.dll $(Get-JdkVcRuntimeVersion (Join-Path $javaHome 'bin\java.exe'))); ONNX Runtime needs 14.40+. Use a current JDK 21, e.g. Microsoft OpenJDK 21 (runtime\tools\jdk after start.bat)."
-}
 $jreTemp = Join-Path $buildDir 'jre'
 & $jlink --add-modules $modules --strip-debug --no-header-files --no-man-pages --compress=zip-6 --output $jreTemp
 if ($LASTEXITCODE -ne 0) { throw 'jlink fehlgeschlagen.' }
